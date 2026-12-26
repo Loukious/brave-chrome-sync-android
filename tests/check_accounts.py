@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -45,6 +47,20 @@ JSON_URL = ("https://repo1.maven.org/maven2/com/vaadin/external/google/android-j
 JSON_SHA256 = "dfb7bae2f404cfe0b72b4d23944698cb716b7665171812a0a4d0f5926c0fac79"
 
 
+def fetch(url, attempts=5):
+    """These servers are sometimes overloaded, which must not stop a release."""
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as response:
+                return response.read()
+        except OSError as error:
+            permanent = isinstance(error, urllib.error.HTTPError) and error.code in (403, 404)
+            if permanent or attempt == attempts:
+                raise
+            print(f"{url}: {error}; trying again", flush=True)
+            time.sleep(attempt * 5)
+
+
 def download(src, core):
     """Fetch only the files compiled below, for machines without a Chromium checkout."""
     version = json.loads((core / "package.json").read_text())["config"]["projects"]["chrome"]["tag"]
@@ -53,8 +69,7 @@ def download(src, core):
                  "components/signin/internal/identity_manager/account_capabilities_list.h"]:
         path = src / name
         if not path.exists():
-            with urllib.request.urlopen(MIRROR.format(version, name), timeout=60) as response:
-                data = response.read()
+            data = fetch(MIRROR.format(version, name))
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
     return src
@@ -63,8 +78,7 @@ def download(src, core):
 def library(path, url, sha256):
     """Download a pinned library once."""
     if not path.exists():
-        with urllib.request.urlopen(url, timeout=60) as response:
-            data = response.read()
+        data = fetch(url)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     if hashlib.sha256(path.read_bytes()).hexdigest() != sha256:
