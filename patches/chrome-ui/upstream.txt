@@ -1,0 +1,29 @@
+# Drop Brave's changes to Chromium's interface. Chromium supplies the originals.
+# New tab page, private tab page, address bar shape and the address bar setting.
+patches/chrome-android-chrome_java_sources.gni.patch
+patches/chrome-android-java-src-org-chromium-chrome-browser-ntp-NewTabPage.java.patch
+patches/chrome-android-java-src-org-chromium-chrome-browser-settings-MainSettings.java.patch
+patches/chrome-android-java-src-org-chromium-chrome-browser-suggestions-SuggestionsConfig.java.patch
+patches/chrome-android-java-src-org-chromium-chrome-browser-suggestions-SuggestionsDependencyFactory.java.patch
+patches/chrome-android-java-src-org-chromium-chrome-browser-suggestions-tile-MostVisitedTilesCoordinator.java.patch
+patches/chrome-android-java-src-org-chromium-chrome-browser-suggestions-tile-TileGroup.java.patch
+patches/chrome-android-java-src-org-chromium-chrome-browser-suggestions-tile-TileRenderer.java.patch
+patches/chrome-browser-ui-android-omnibox-java-src-org-chromium-chrome-browser-omnibox-suggestions-mostvisited-MostVisitedTileViewBinder.java.patch
+patches/components-browser_ui-widget-android-java-res-color-home_surface_background_color.xml.patch
+patches/components-browser_ui-widget-android-java-res-drawable-search_box_icon_background_selector.xml.patch
+patches/components-browser_ui-widget-android-java-res-drawable-search_box_icon_background_selector_baseline.xml.patch
+patches/components-browser_ui-widget-android-java-res-drawable-tile_view_background_selector.xml.patch
+patches/components-browser_ui-widget-android-java-res-values-dimens.xml.patch
+rewrite/chrome/android/chrome_java_sources.gni.yaml
+rewrite/chrome/android/java/src/org/chromium/chrome/browser/ntp/NewTabPage.java.yaml
+rewrite/chrome/android/java/src/org/chromium/chrome/browser/settings/MainSettings.java.yaml
+rewrite/chrome/android/java/src/org/chromium/chrome/browser/suggestions/SuggestionsConfig.java.yaml
+rewrite/chrome/android/java/src/org/chromium/chrome/browser/suggestions/SuggestionsDependencyFactory.java.yaml
+rewrite/chrome/android/java/src/org/chromium/chrome/browser/suggestions/tile/MostVisitedTilesCoordinator.java.yaml
+rewrite/chrome/android/java/src/org/chromium/chrome/browser/suggestions/tile/TileGroup.java.yaml
+rewrite/chrome/android/java/src/org/chromium/chrome/browser/suggestions/tile/TileRenderer.java.yaml
+rewrite/chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/suggestions/mostvisited/MostVisitedTileViewBinder.java.yaml
+rewrite/components/browser_ui/widget/android/java/res/drawable/search_box_icon_background_selector.xml.yaml
+rewrite/components/browser_ui/widget/android/java/res/drawable/search_box_icon_background_selector_baseline.xml.yaml
+rewrite/components/browser_ui/widget/android/java/res/drawable/tile_view_background_selector.xml.yaml
+patches/chrome-android-feed-core-java-src-org-chromium-chrome-browser-feed-FeedSurfaceMediator.java.patch

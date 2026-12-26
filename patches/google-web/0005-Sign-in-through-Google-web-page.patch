@@ -1,0 +1,2190 @@
+diff --git a/android/brave_java_sources.gni b/android/brave_java_sources.gni
+index 84404eed48b146ab8605b9d3cc506306c10e84c9..e889f10a359cc56c4184a2661adcfe58a6c051f0 100644
+--- a/android/brave_java_sources.gni
++++ b/android/brave_java_sources.gni
+@@ -231,6 +231,9 @@ brave_java_sources = [
+   "../../brave/android/java/org/chromium/chrome/browser/firstrun/BraveAppearanceCustomizerActivity.java",
+   "../../brave/android/java/org/chromium/chrome/browser/firstrun/BraveFreIntentCreator.java",
+   "../../brave/android/java/org/chromium/chrome/browser/firstrun/WelcomeOnboardingActivity.java",
++  "../../brave/android/java/org/chromium/chrome/browser/google_signin/GoogleSigninActivity.java",
++  "../../brave/android/java/org/chromium/chrome/browser/google_signin/GoogleSigninResponse.java",
++  "../../brave/android/java/org/chromium/chrome/browser/google_signin/WebTrustedVaultBackend.java",
+   "../../brave/android/java/org/chromium/chrome/browser/homepage/BraveHomepageManager.java",
+   "../../brave/android/java/org/chromium/chrome/browser/homepage/settings/BraveHomepageSettings.java",
+   "../../brave/android/java/org/chromium/chrome/browser/homepage/settings/BraveRadioButtonGroupHomepagePreference.java",
+diff --git a/android/java/AndroidManifest.xml b/android/java/AndroidManifest.xml
+index 7b9592647a7a9bcb1d08eca16df960aaadb5a477..cd10c44e58f833b1b452dbd8ab997219c4b92a64 100644
+--- a/android/java/AndroidManifest.xml
++++ b/android/java/AndroidManifest.xml
+@@ -24,6 +24,13 @@
+     android:theme="@style/BottomSheetActivityTheme"
+     android:exported="false"/>
+ 
++<activity
++    android:name="org.chromium.chrome.browser.google_signin.GoogleSigninActivity"
++    android:configChanges="orientation|keyboardHidden|keyboard|screenSize|mcc|mnc|screenLayout|smallestScreenSize|uiMode"
++    android:theme="@style/Theme.Chromium.Activity"
++    android:windowSoftInputMode="adjustResize"
++    android:exported="false"/>
++
+ <!-- Onboarding notification -->
+ <receiver android:name="org.chromium.chrome.browser.notifications.BraveOnboardingNotification"
+     android:exported="false">
+diff --git a/android/java/org/chromium/chrome/browser/google_signin/GoogleSigninActivity.java b/android/java/org/chromium/chrome/browser/google_signin/GoogleSigninActivity.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..206e9d67836d9db47fc3b13e7b67bad813fe904d
+--- /dev/null
++++ b/android/java/org/chromium/chrome/browser/google_signin/GoogleSigninActivity.java
+@@ -0,0 +1,419 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.chrome.browser.google_signin;
++
++import android.accounts.Account;
++import android.accounts.AccountManager;
++import android.app.Activity;
++import android.content.ActivityNotFoundException;
++import android.content.Context;
++import android.content.Intent;
++import android.graphics.drawable.Drawable;
++import android.os.Bundle;
++import android.text.TextUtils;
++import android.view.View;
++import android.widget.LinearLayout;
++import android.widget.ProgressBar;
++
++import androidx.activity.OnBackPressedCallback;
++import androidx.appcompat.widget.Toolbar;
++
++import com.google.android.gms.common.AccountPicker;
++
++import org.jni_zero.CalledByNative;
++import org.jni_zero.JNINamespace;
++import org.jni_zero.JniType;
++import org.jni_zero.NativeMethods;
++
++import org.chromium.base.TerminationStatus;
++import org.chromium.base.library_loader.LibraryLoader;
++import org.chromium.base.task.PostTask;
++import org.chromium.base.task.TaskTraits;
++import org.chromium.base.version_info.VersionInfo;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.chrome.R;
++import org.chromium.chrome.browser.SynchronousInitializationActivity;
++import org.chromium.chrome.browser.content.ContentUtils;
++import org.chromium.chrome.browser.content.WebContentsFactory;
++import org.chromium.chrome.browser.profiles.Profile;
++import org.chromium.components.browser_ui.styles.SemanticColorUtils;
++import org.chromium.components.embedder_support.util.UrlConstants;
++import org.chromium.components.embedder_support.view.ContentView;
++import org.chromium.components.signin.AccountUtils;
++import org.chromium.components.signin.GoogleTokenClient;
++import org.chromium.components.signin.WebAccountStore;
++import org.chromium.components.thinwebview.ThinWebView;
++import org.chromium.components.thinwebview.ThinWebViewAttachParams;
++import org.chromium.components.thinwebview.ThinWebViewConstraints;
++import org.chromium.components.thinwebview.ThinWebViewFactory;
++import org.chromium.content_public.browser.LoadUrlParams;
++import org.chromium.content_public.browser.NavigationHandle;
++import org.chromium.content_public.browser.WebContents;
++import org.chromium.content_public.browser.WebContentsObserver;
++import org.chromium.content_public.browser.navigation_controller.UserAgentOverrideOption;
++import org.chromium.google_apis.gaia.GaiaId;
++import org.chromium.ui.base.IntentRequestTracker;
++import org.chromium.ui.base.ViewAndroidDelegate;
++import org.chromium.ui.widget.Toast;
++import org.chromium.url.GURL;
++
++import java.io.IOException;
++import java.util.List;
++
++/**
++ * Signs in one Google account: suggests the phone's accounts, shows Google's own sign-in page, and
++ * stores the resulting token. Returns the same result extras as Android's add-account screen. Also
++ * shows Google's page for unlocking encrypted sync data.
++ */
++@NullMarked
++@JNINamespace("google_signin")
++public class GoogleSigninActivity extends SynchronousInitializationActivity {
++    private static final String EXTRA_EMAIL = "google_signin_email";
++    private static final String EXTRA_EXPECTED_ID = "google_signin_expected_id";
++    private static final String EXTRA_VERIFY = "google_signin_verify";
++    private static final String STATE_CHOSEN = "google_signin_chosen";
++
++    private @Nullable String mEmail;
++    private @Nullable String mExpectedId;
++    private boolean mChosen;
++    private boolean mCompleting;
++    private @Nullable Profile mProfile;
++    private @Nullable WebContents mWebContents;
++    private @Nullable ThinWebView mWebView;
++    private @Nullable WebContentsObserver mObserver;
++    private @Nullable Toolbar mToolbar;
++    private @Nullable ProgressBar mProgress;
++
++    /**
++     * @param email Account to suggest, or null to let the user choose one.
++     * @param expected Account that must sign in again, or null to accept any account.
++     */
++    public static Intent createIntent(
++            Context context, @Nullable String email, @Nullable GaiaId expected) {
++        Intent intent = new Intent(context, GoogleSigninActivity.class);
++        if (!TextUtils.isEmpty(email)) intent.putExtra(EXTRA_EMAIL, email);
++        if (expected != null) intent.putExtra(EXTRA_EXPECTED_ID, expected.toString());
++        return intent;
++    }
++
++    /** Opens Google's page that asks the user to verify it is them and then hands over sync keys. */
++    static Intent createVerifyIntent(Context context) {
++        return new Intent(context, GoogleSigninActivity.class).putExtra(EXTRA_VERIFY, true);
++    }
++
++    private boolean isVerifying() {
++        return getIntent().getBooleanExtra(EXTRA_VERIFY, false);
++    }
++
++    /**
++     * @return Arguments for {@link GoogleTokenClient}, or null if this build has no client ID and
++     *     secret or the native library is not loaded yet.
++     */
++    public static String @Nullable [] getClientConfig() {
++        if (!LibraryLoader.getInstance().isInitialized()) return null;
++        String[] config = GoogleSigninActivityJni.get().getClientConfig();
++        return config.length == 4 ? config : null;
++    }
++
++    @Override
++    protected void onCreateInternal(@Nullable Bundle state) {
++        mEmail = getIntent().getStringExtra(EXTRA_EMAIL);
++        mExpectedId = getIntent().getStringExtra(EXTRA_EXPECTED_ID);
++        if (state != null) {
++            mChosen = state.getBoolean(STATE_CHOSEN);
++            mEmail = state.getString(EXTRA_EMAIL, mEmail);
++        }
++        setResult(Activity.RESULT_CANCELED);
++
++        LinearLayout layout = new LinearLayout(this);
++        layout.setOrientation(LinearLayout.VERTICAL);
++        layout.setFitsSystemWindows(true);
++        layout.setBackgroundColor(SemanticColorUtils.getDefaultBgColor(this));
++        Toolbar toolbar = new Toolbar(this);
++        toolbar.setTitle(
++                isVerifying()
++                        ? R.string.identity_error_card_button_verify
++                        : R.string.sign_in_to_chrome);
++        toolbar.setTitleTextAppearance(this, R.style.TextAppearance_TextLarge_Primary);
++        toolbar.setSubtitleTextAppearance(this, R.style.TextAppearance_TextSmall_Secondary);
++        toolbar.setNavigationIcon(R.drawable.material_ic_close_24dp);
++        toolbar.setNavigationContentDescription(R.string.close);
++        Drawable close = toolbar.getNavigationIcon();
++        if (close != null) close.mutate().setTint(SemanticColorUtils.getDefaultIconColor(this));
++        toolbar.setNavigationOnClickListener(v -> finish());
++        mToolbar = toolbar;
++        layout.addView(toolbar);
++        mProgress = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
++        mProgress.setIndeterminate(true);
++        layout.addView(mProgress);
++        setContentView(layout);
++
++        getOnBackPressedDispatcher()
++                .addCallback(
++                        this,
++                        new OnBackPressedCallback(true) {
++                            @Override
++                            public void handleOnBackPressed() {
++                                if (!mCompleting && mWebContents != null
++                                        && mWebContents.getNavigationController().canGoBack()) {
++                                    mWebContents.getNavigationController().goBack();
++                                } else {
++                                    finish();
++                                }
++                            }
++                        });
++    }
++
++    @Override
++    protected void onSaveInstanceState(Bundle state) {
++        super.onSaveInstanceState(state);
++        state.putBoolean(STATE_CHOSEN, mChosen);
++        state.putString(EXTRA_EMAIL, mEmail);
++    }
++
++    @Override
++    protected void onProfileAvailable(Profile profile) {
++        mProfile = profile;
++        if (getClientConfig() == null) {
++            fail(R.string.google_signin_not_configured);
++        } else if (isVerifying()) {
++            WebTrustedVaultBackend.setOnStored(
++                    () -> {
++                        setResult(Activity.RESULT_OK);
++                        finish();
++                    });
++            openPage(/* deviceId= */ "");
++        } else if (mEmail == null && !mChosen) {
++            choosePhoneAccount();
++        } else {
++            loadDeviceIdAndOpenPage();
++        }
++    }
++
++    private void choosePhoneAccount() {
++        mChosen = true;
++        Intent chooser =
++                AccountPicker.newChooseAccountIntent(
++                        new AccountPicker.AccountChooserOptions.Builder()
++                                .setAllowableAccountsTypes(List.of(AccountUtils.GOOGLE_ACCOUNT_TYPE))
++                                .setAlwaysShowAccountPicker(true)
++                                .build());
++        boolean shown = false;
++        try {
++            shown =
++                    hasPhoneGoogleAccounts()
++                            && getWindowAndroid()
++                                    .showIntent(chooser, this::onPhoneAccountChosen, null);
++        } catch (ActivityNotFoundException | SecurityException e) {
++            // Continue without a suggestion.
++        }
++        if (!shown) loadDeviceIdAndOpenPage();
++    }
++
++    private boolean hasPhoneGoogleAccounts() {
++        for (var type : AccountManager.get(this).getAuthenticatorTypes()) {
++            if (AccountUtils.GOOGLE_ACCOUNT_TYPE.equals(type.type)) return true;
++        }
++        return false;
++    }
++
++    private void onPhoneAccountChosen(int resultCode, @Nullable Intent data) {
++        if (resultCode != Activity.RESULT_OK || data == null) {
++            finish();
++            return;
++        }
++        mEmail = data.getStringExtra(AccountManager.KEY_ACCOUNT_NAME);
++        loadDeviceIdAndOpenPage();
++    }
++
++    private void loadDeviceIdAndOpenPage() {
++        PostTask.postTask(
++                TaskTraits.USER_VISIBLE_MAY_BLOCK,
++                () -> {
++                    String deviceId = null;
++                    try {
++                        deviceId = WebAccountStore.getInstance().deviceId();
++                    } catch (IOException e) {
++                        // Reported below. Without storage a sign-in could not be kept.
++                    }
++                    String result = deviceId;
++                    runOnUiThread(
++                            () -> {
++                                if (isFinishing() || isDestroyed()) return;
++                                if (result == null) {
++                                    fail(R.string.google_signin_failed);
++                                } else {
++                                    openPage(result);
++                                }
++                            });
++                });
++    }
++
++    private void openPage(String deviceId) {
++        assert mProfile != null && mToolbar != null && mProgress != null;
++        IntentRequestTracker tracker = getWindowAndroid().getIntentRequestTracker();
++        if (mWebContents != null || tracker == null || mProfile.shutdownStarted()) {
++            finish();
++            return;
++        }
++        WebContents contents =
++                WebContentsFactory.createWebContents(
++                        mProfile, /* initiallyHidden= */ false, /* initializeRenderer= */ false);
++        mWebContents = contents;
++        ContentView view = ContentView.createContentView(this, contents);
++        contents.setDelegates(
++                VersionInfo.getProductVersion(),
++                ViewAndroidDelegate.createBasicDelegate(view),
++                view,
++                getWindowAndroid(),
++                WebContents.createDefaultInternalsHolder());
++        Toolbar toolbar = mToolbar;
++        ProgressBar progress = mProgress;
++        mObserver =
++                new WebContentsObserver(contents) {
++                    @Override
++                    public void didFinishNavigationInPrimaryMainFrame(NavigationHandle handle) {
++                        // Always show which site is asking for the password.
++                        GURL url = contents.getLastCommittedUrl();
++                        toolbar.setSubtitle(
++                                UrlConstants.HTTPS_SCHEME.equals(url.getScheme())
++                                        ? url.getHost()
++                                        : url.getOrigin().getSpec());
++                        if (!mCompleting) progress.setVisibility(View.GONE);
++                    }
++
++                    @Override
++                    public void primaryMainFrameRenderProcessGone(@TerminationStatus int status) {
++                        // There is no reload button here, so do not leave an empty page behind.
++                        if (!mCompleting && !isFinishing()) fail(R.string.google_signin_failed);
++                    }
++                };
++        mWebView =
++                ThinWebViewFactory.create(
++                        this,
++                        new ThinWebViewConstraints(),
++                        tracker,
++                        /* enablePermissionRequests= */ false);
++        mWebView.attachWebContents(contents, view, new ThinWebViewAttachParams.Builder().build());
++        ((LinearLayout) toolbar.getParent())
++                .addView(mWebView.getView(), new LinearLayout.LayoutParams(-1, 0, 1));
++
++        // Google offers this sign-in protocol to desktop browsers.
++        ContentUtils.setUserAgentOverride(contents, /* overrideInNewTabs= */ false);
++        GoogleSigninActivityJni.get().attach(this, contents, deviceId);
++        LoadUrlParams params =
++                new LoadUrlParams(
++                        isVerifying()
++                                ? GoogleSigninActivityJni.get().getVerifyUrl()
++                                : GoogleSigninActivityJni.get()
++                                        .getSigninUrl(
++                                                mEmail == null ? "" : mEmail,
++                                                mExpectedId != null));
++        params.setOverrideUserAgent(UserAgentOverrideOption.TRUE);
++        contents.getNavigationController().loadUrl(params);
++    }
++
++    @CalledByNative
++    private void onSigninResponse(@JniType("std::string") String header) {
++        GoogleSigninResponse response = GoogleSigninResponse.parse(header);
++        String[] config = getClientConfig();
++        if (response == null || config == null || mCompleting || isFinishing()) return;
++        if (response.code.isEmpty()) {
++            fail(R.string.google_signin_refused);
++            return;
++        }
++        if (mExpectedId != null && !mExpectedId.equals(response.gaiaId)) {
++            fail(R.string.google_signin_other_account);
++            return;
++        }
++        mCompleting = true;
++        assert mWebView != null && mProgress != null;
++        mWebView.getView().setVisibility(View.INVISIBLE);
++        mProgress.setVisibility(View.VISIBLE);
++        PostTask.postTask(
++                TaskTraits.USER_VISIBLE_MAY_BLOCK,
++                () -> {
++                    int error = 0;
++                    try {
++                        WebAccountStore store = WebAccountStore.getInstance();
++                        String token =
++                                new GoogleTokenClient(config)
++                                        .exchange(response.code, store.deviceId());
++                        store.put(
++                                new WebAccountStore.Entry(
++                                        response.email,
++                                        new GaiaId(response.gaiaId),
++                                        token,
++                                        phoneAccountName(response.email),
++                                        System.currentTimeMillis()));
++                    } catch (GoogleTokenClient.RejectedException e) {
++                        error = R.string.google_signin_refused;
++                    } catch (IOException e) {
++                        error = R.string.google_signin_failed;
++                    }
++                    int result = error;
++                    runOnUiThread(() -> complete(response.email, result));
++                });
++    }
++
++    /** Name of the phone account for this address, or empty if the phone does not have it. */
++    private String phoneAccountName(String email) {
++        try {
++            for (Account account :
++                    AccountManager.get(this).getAccountsByType(AccountUtils.GOOGLE_ACCOUNT_TYPE)) {
++                if (WebAccountStore.sameEmail(account.name, email)) return account.name;
++            }
++        } catch (SecurityException e) {
++            // Phone accounts are only a convenience.
++        }
++        return "";
++    }
++
++    private void complete(String email, int error) {
++        if (isFinishing() || isDestroyed()) return;
++        if (error != 0) {
++            fail(error);
++            return;
++        }
++        Intent result = new Intent();
++        result.putExtra(AccountManager.KEY_ACCOUNT_NAME, email);
++        result.putExtra(AccountManager.KEY_ACCOUNT_TYPE, AccountUtils.GOOGLE_ACCOUNT_TYPE);
++        setResult(Activity.RESULT_OK, result);
++        finish();
++    }
++
++    private void fail(int message) {
++        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
++        finish();
++    }
++
++    @Override
++    protected void onDestroy() {
++        if (isVerifying()) WebTrustedVaultBackend.setOnStored(null);
++        if (mObserver != null) mObserver.observe(null);
++        if (mWebView != null) mWebView.destroy();
++        if (mWebContents != null) mWebContents.destroy();
++        mWebContents = null;
++        super.onDestroy();
++    }
++
++    @NativeMethods
++    interface Natives {
++        @JniType("std::vector<std::string>")
++        String[] getClientConfig();
++
++        @JniType("std::string")
++        String getSigninUrl(@JniType("std::string") String email, boolean reauth);
++
++        @JniType("std::string")
++        String getVerifyUrl();
++
++        void attach(
++                GoogleSigninActivity caller,
++                @JniType("content::WebContents*") WebContents webContents,
++                @JniType("std::string") String deviceId);
++    }
++}
+diff --git a/android/java/org/chromium/chrome/browser/google_signin/GoogleSigninResponse.java b/android/java/org/chromium/chrome/browser/google_signin/GoogleSigninResponse.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..6b4f769ebce5f1ad74c37f4474f4cb4eaee239cf
+--- /dev/null
++++ b/android/java/org/chromium/chrome/browser/google_signin/GoogleSigninResponse.java
+@@ -0,0 +1,62 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.chrome.browser.google_signin;
++
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++
++import java.io.UnsupportedEncodingException;
++import java.net.URLDecoder;
++import java.util.HashMap;
++import java.util.Map;
++
++/** A completed sign-in, as reported by Google's X-Chrome-ID-Consistency-Response header. */
++@NullMarked
++public final class GoogleSigninResponse {
++    public final String gaiaId;
++    public final String email;
++
++    /** One-time code, or empty if Google signed the page in but refused to authorize this app. */
++    public final String code;
++
++    private GoogleSigninResponse(String gaiaId, String email, String code) {
++        this.gaiaId = gaiaId;
++        this.email = email;
++        this.code = code;
++    }
++
++    /**
++     * Parses both formats Google uses: "action=SIGNIN,id=1,email=a" and, for several accounts,
++     * "action=SIGNIN;id=1;email=a,id=2;email=b". Only the first account just signed in.
++     *
++     * @return The sign-in, or null for any other or malformed header.
++     */
++    public static @Nullable GoogleSigninResponse parse(String header) {
++        boolean grouped = header.indexOf(';') >= 0;
++        String account = grouped ? header.split(",", 2)[0] : header;
++        Map<String, String> fields = new HashMap<>();
++        for (String field : account.split(grouped ? ";" : ",")) {
++            int equals = field.indexOf('=');
++            if (equals < 0) continue;
++            try {
++                // '+' is literal in this header, unlike in a query string.
++                String value = field.substring(equals + 1).trim().replace("+", "%2B");
++                fields.putIfAbsent(
++                        field.substring(0, equals).trim(),
++                        URLDecoder.decode(value, "UTF-8"));
++            } catch (IllegalArgumentException | UnsupportedEncodingException e) {
++                return null;
++            }
++        }
++        String id = fields.getOrDefault("id", "");
++        String email = fields.getOrDefault("email", "");
++        if (!"SIGNIN".equals(fields.get("action")) || id.isEmpty() || id.contains("@")
++                || email.isEmpty()) {
++            return null;
++        }
++        return new GoogleSigninResponse(
++                id, email, fields.getOrDefault("authorization_code", ""));
++    }
++}
+diff --git a/android/java/org/chromium/chrome/browser/google_signin/WebTrustedVaultBackend.java b/android/java/org/chromium/chrome/browser/google_signin/WebTrustedVaultBackend.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..ee4ca8eb86270ca98444c8fcb71fe3b2bed106fe
+--- /dev/null
++++ b/android/java/org/chromium/chrome/browser/google_signin/WebTrustedVaultBackend.java
+@@ -0,0 +1,107 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.chrome.browser.google_signin;
++
++import android.app.PendingIntent;
++import android.content.Context;
++
++import org.chromium.base.ContextUtils;
++import org.chromium.base.Promise;
++import org.chromium.base.task.PostTask;
++import org.chromium.base.task.TaskTraits;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.build.annotations.ServiceImpl;
++import org.chromium.components.signin.WebVaultKeyStore;
++import org.chromium.components.signin.base.CoreAccountInfo;
++import org.chromium.components.trusted_vault.SecurityDomainId;
++import org.chromium.components.trusted_vault.TrustedVaultClient;
++import org.chromium.components.trusted_vault.TrustedVaultKeyAndVersion;
++import org.chromium.google_apis.gaia.GaiaId;
++
++import java.io.IOException;
++import java.util.ArrayList;
++import java.util.List;
++
++/**
++ * Supplies the sync keys that Google keeps in its trusted vault. As on desktop, the user verifies
++ * it is them on Google's page, and the page hands the keys to the browser.
++ */
++@NullMarked
++public class WebTrustedVaultBackend extends TrustedVaultClient.EmptyBackend {
++    /** Registers this backend for sync keys. Passkeys are not supported. */
++    @ServiceImpl(TrustedVaultClient.BackendFactory.class)
++    public static final class Factory implements TrustedVaultClient.BackendFactory {
++        @Override
++        public TrustedVaultClient.Backend createBackend(@SecurityDomainId int securityDomainId) {
++            return securityDomainId == SecurityDomainId.CHROME_SYNC
++                    ? new WebTrustedVaultBackend()
++                    : new TrustedVaultClient.EmptyBackend();
++        }
++    }
++
++    private static @Nullable Runnable sOnStored;
++
++    /** Sets what to run on the UI thread once new keys are saved. Null to stop. */
++    static void setOnStored(@Nullable Runnable onStored) {
++        sOnStored = onStored;
++    }
++
++    @Override
++    public Promise<List<TrustedVaultKeyAndVersion>> fetchKeysAndVersions(CoreAccountInfo account) {
++        Promise<List<TrustedVaultKeyAndVersion>> promise = new Promise<>();
++        PostTask.postTask(
++                TaskTraits.USER_VISIBLE_MAY_BLOCK,
++                () -> {
++                    List<TrustedVaultKeyAndVersion> result = new ArrayList<>();
++                    try {
++                        WebVaultKeyStore.Keys stored =
++                                WebVaultKeyStore.getInstance().find(account.getGaiaId());
++                        for (int i = 0; stored != null && i < stored.keys.size(); i++) {
++                            result.add(
++                                    new TrustedVaultKeyAndVersion(
++                                            stored.keys.get(i), stored.versionAt(i)));
++                        }
++                    } catch (IOException e) {
++                        // Without keys, Chromium asks the user to verify again.
++                    }
++                    PostTask.postTask(TaskTraits.UI_DEFAULT, () -> promise.fulfill(result));
++                });
++        return promise;
++    }
++
++    @Override
++    public void storeKeys(GaiaId gaiaId, List<byte[]> keys, int lastKeyVersion) {
++        PostTask.postTask(
++                TaskTraits.USER_VISIBLE_MAY_BLOCK,
++                () -> {
++                    try {
++                        WebVaultKeyStore.getInstance()
++                                .put(gaiaId, new WebVaultKeyStore.Keys(keys, lastKeyVersion));
++                    } catch (IOException e) {
++                        // The error stays visible in settings, so the user can try again.
++                        return;
++                    }
++                    PostTask.postTask(
++                            TaskTraits.UI_DEFAULT,
++                            () -> {
++                                TrustedVaultClient.get(SecurityDomainId.CHROME_SYNC)
++                                        .notifyKeysChanged(null);
++                                if (sOnStored != null) sOnStored.run();
++                            });
++                });
++    }
++
++    @Override
++    public Promise<PendingIntent> createKeyRetrievalIntent(CoreAccountInfo account) {
++        Context context = ContextUtils.getApplicationContext();
++        return Promise.fulfilled(
++                PendingIntent.getActivity(
++                        context,
++                        0,
++                        GoogleSigninActivity.createVerifyIntent(context),
++                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
++    }
++}
+diff --git a/browser/android/google_signin/BUILD.gn b/browser/android/google_signin/BUILD.gn
+new file mode 100644
+index 0000000000000000000000000000000000000000..b3e4cd85a39eee77ff2751469369009fec02dcee
+--- /dev/null
++++ b/browser/android/google_signin/BUILD.gn
+@@ -0,0 +1,30 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this file,
++# You can obtain one at https://mozilla.org/MPL/2.0/.
++
++assert(is_android)
++
++source_set("google_signin") {
++  sources = [
++    "google_signin_page.cc",
++    "google_signin_page.h",
++  ]
++
++  public_deps = [
++    "//base",
++    "//components/signin/core/browser",
++    "//content/public/browser",
++  ]
++
++  deps = [
++    "//brave/browser:tab_helpers_header",
++    "//chrome/android:jni_headers",
++    "//chrome/browser/profiles:profile",
++    "//chrome/browser/signin",
++    "//chrome/browser/trusted_vault",
++    "//google_apis",
++    "//net",
++    "//third_party/blink/public/common",
++    "//url",
++  ]
++}
+diff --git a/browser/android/google_signin/google_signin_page.cc b/browser/android/google_signin/google_signin_page.cc
+new file mode 100644
+index 0000000000000000000000000000000000000000..596c4c5b04b3c50a54018689f2b8a7b4f99fd3cf
+--- /dev/null
++++ b/browser/android/google_signin/google_signin_page.cc
+@@ -0,0 +1,154 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++#include "brave/browser/android/google_signin/google_signin_page.h"
++
++#include <optional>
++#include <vector>
++
++#include "base/android/jni_string.h"
++#include "base/functional/bind.h"
++#include "base/strings/strcat.h"
++#include "base/task/sequenced_task_runner.h"
++#include "brave/browser/brave_tab_helpers.h"
++#include "chrome/browser/profiles/profile.h"
++#include "chrome/browser/signin/account_reconcilor_factory.h"
++#include "chrome/browser/trusted_vault/trusted_vault_encryption_keys_tab_helper.h"
++#include "components/signin/core/browser/signin_header_helper.h"
++#include "content/public/browser/web_contents.h"
++#include "google_apis/gaia/gaia_auth_util.h"
++#include "google_apis/gaia/gaia_urls.h"
++#include "google_apis/google_api_keys.h"
++#include "net/base/url_util.h"
++#include "net/http/http_response_headers.h"
++#include "third_party/blink/public/common/web_preferences/web_preferences.h"
++#include "url/gurl.h"
++
++// Must come after all headers that specialize FromJniType() / ToJniType().
++#include "chrome/android/chrome_jni_headers/GoogleSigninActivity_jni.h"
++
++namespace google_signin {
++
++GoogleSigninPage::GoogleSigninPage(
++    content::WebContents* web_contents,
++    const base::android::JavaRef<jobject>& activity,
++    const std::string& device_id)
++    : content::WebContentsUserData<GoogleSigninPage>(*web_contents),
++      activity_(activity),
++      device_id_(device_id),
++      reconcilor_lock_(
++          AccountReconcilorFactory::GetForProfile(Profile::FromBrowserContext(
++              web_contents->GetBrowserContext()))) {}
++
++GoogleSigninPage::~GoogleSigninPage() = default;
++
++void GoogleSigninPage::PrepareRequest(signin::RequestAdapter* request,
++                                      const GURL& redirect_url) {
++  const GURL& url = redirect_url.is_empty() ? request->GetUrl() : redirect_url;
++  // This page speaks the desktop protocol, so never send the Android one too.
++  if (request->HasHeader(signin::kChromeConnectedHeader)) {
++    request->RemoveRequestHeaderByName(signin::kChromeConnectedHeader);
++  }
++  if (device_id_.empty() || !gaia::HasGaiaSchemeHostPort(url)) {
++    if (request->HasHeader(signin::kDiceRequestHeader)) {
++      request->RemoveRequestHeaderByName(signin::kDiceRequestHeader);
++    }
++    return;
++  }
++  request->SetExtraHeaderByName(
++      signin::kDiceRequestHeader,
++      base::StrCat({"version=2,client_id=",
++                    GaiaUrls::GetInstance()->oauth2_chrome_client_id(),
++                    ",device_id=", device_id_,
++                    ",signin_mode=all_accounts"
++                    ",signout_mode=show_confirmation"}));
++}
++
++void GoogleSigninPage::OnGaiaResponse(
++    const net::HttpResponseHeaders* headers) {
++  if (!headers) {
++    return;
++  }
++  std::optional<std::string> value =
++      headers->GetNormalizedHeader(signin::kDiceResponseHeader);
++  if (!value) {
++    return;
++  }
++  // This runs while the response is being processed, and the activity may
++  // destroy the page.
++  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
++      FROM_HERE, base::BindOnce(&GoogleSigninPage::NotifyActivity,
++                                weak_factory_.GetWeakPtr(), *value));
++}
++
++void GoogleSigninPage::NotifyActivity(const std::string& header) {
++  Java_GoogleSigninActivity_onSigninResponse(
++      base::android::AttachCurrentThread(), activity_, header);
++}
++
++WEB_CONTENTS_USER_DATA_KEY_IMPL(GoogleSigninPage);
++
++bool UpdateViewportMeta(content::WebContents* web_contents,
++                        blink::web_pref::WebPreferences* prefs) {
++  if (!GoogleSigninPage::FromWebContents(web_contents) ||
++      prefs->viewport_meta_enabled) {
++    return false;
++  }
++  prefs->viewport_meta_enabled = true;
++  return true;
++}
++
++static std::vector<std::string> JNI_GoogleSigninActivity_GetClientConfig(
++    JNIEnv* env) {
++  if (!google_apis::HasOAuthClientConfigured()) {
++    return {};
++  }
++  const GaiaUrls* urls = GaiaUrls::GetInstance();
++  return {urls->oauth2_chrome_client_id(), urls->oauth2_chrome_client_secret(),
++          urls->oauth2_token_url().spec(), urls->oauth2_revoke_url().spec()};
++}
++
++static std::string JNI_GoogleSigninActivity_GetSigninUrl(
++    JNIEnv* env,
++    const std::string& email,
++    bool reauth) {
++  // Same URLs and parameters as desktop Chromium's signin_promo.cc.
++  const GaiaUrls* urls = GaiaUrls::GetInstance();
++  GURL url =
++      reauth ? urls->reauth_chrome_dice() : urls->signin_chrome_sync_dice();
++  if (!email.empty()) {
++    url = net::AppendQueryParameter(url, reauth ? "Email" : "email_hint",
++                                    email);
++  }
++  return net::AppendQueryParameter(url, "continue",
++                                   urls->google_url().spec())
++      .spec();
++}
++
++static std::string JNI_GoogleSigninActivity_GetVerifyUrl(JNIEnv* env) {
++  // Google's Android page needs Play services. The desktop page passes the keys
++  // to TrustedVaultEncryptionKeysExtension instead.
++  return GaiaUrls::GetInstance()
++      ->gaia_url()
++      .Resolve("encryption/unlock/desktop")
++      .spec();
++}
++
++static void JNI_GoogleSigninActivity_Attach(
++    JNIEnv* env,
++    const base::android::JavaRef<jobject>& activity,
++    content::WebContents* web_contents,
++    const std::string& device_id) {
++  // This page is not a tab, so nothing else gives it its Shields settings.
++  // Without them the renderer fails on the first page that asks.
++  brave::AttachPrivacySensitiveTabHelpers(web_contents);
++  if (device_id.empty()) {
++    TrustedVaultEncryptionKeysTabHelper::CreateForWebContents(web_contents);
++  }
++  GoogleSigninPage::CreateForWebContents(web_contents, activity, device_id);
++}
++
++}  // namespace google_signin
++
++DEFINE_JNI(GoogleSigninActivity)
+diff --git a/browser/android/google_signin/google_signin_page.h b/browser/android/google_signin/google_signin_page.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..9854fea02a215046b469fa125db7345a73625029
+--- /dev/null
++++ b/browser/android/google_signin/google_signin_page.h
+@@ -0,0 +1,77 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++#ifndef BRAVE_BROWSER_ANDROID_GOOGLE_SIGNIN_GOOGLE_SIGNIN_PAGE_H_
++#define BRAVE_BROWSER_ANDROID_GOOGLE_SIGNIN_GOOGLE_SIGNIN_PAGE_H_
++
++#include <string>
++
++#include "base/android/scoped_java_ref.h"
++#include "base/memory/weak_ptr.h"
++#include "components/signin/core/browser/account_reconcilor.h"
++#include "content/public/browser/web_contents_user_data.h"
++
++class GURL;
++
++namespace blink::web_pref {
++struct WebPreferences;
++}  // namespace blink::web_pref
++
++namespace net {
++class HttpResponseHeaders;
++}  // namespace net
++
++namespace signin {
++class RequestAdapter;
++}  // namespace signin
++
++namespace google_signin {
++
++// Marks the WebContents of the browser's own Google sign-in screen. Only this
++// page asks Google for an authorization code; ordinary tabs keep Chromium's
++// Android behavior. Without a device ID the page only unlocks sync data for an
++// account that is already signed in, and asks for no code.
++class GoogleSigninPage : public content::WebContentsUserData<GoogleSigninPage> {
++ public:
++  GoogleSigninPage(const GoogleSigninPage&) = delete;
++  GoogleSigninPage& operator=(const GoogleSigninPage&) = delete;
++  ~GoogleSigninPage() override;
++
++  // Identifies the browser to Google's sign-in origin, and to no other.
++  // `redirect_url` is empty unless the request is being redirected.
++  void PrepareRequest(signin::RequestAdapter* request,
++                      const GURL& redirect_url);
++
++  // Passes a completed sign-in to the activity. The caller must already have
++  // checked that the response came from Google's sign-in origin.
++  void OnGaiaResponse(const net::HttpResponseHeaders* headers);
++
++ private:
++  friend class content::WebContentsUserData<GoogleSigninPage>;
++
++  GoogleSigninPage(content::WebContents* web_contents,
++                   const base::android::JavaRef<jobject>& activity,
++                   const std::string& device_id);
++
++  void NotifyActivity(const std::string& header);
++
++  const base::android::ScopedJavaGlobalRef<jobject> activity_;
++  const std::string device_id_;
++  // The reconcilor would otherwise sign the page out again, because the new
++  // account is not in the browser yet.
++  const AccountReconcilor::Lock reconcilor_lock_;
++  base::WeakPtrFactory<GoogleSigninPage> weak_factory_{this};
++
++  WEB_CONTENTS_USER_DATA_KEY_DECL();
++};
++
++// The sign-in page uses a desktop user agent, for which Android ignores the
++// page's viewport. Honor it so that the form fits the phone's screen. Returns
++// whether `prefs` changed.
++bool UpdateViewportMeta(content::WebContents* web_contents,
++                        blink::web_pref::WebPreferences* prefs);
++
++}  // namespace google_signin
++
++#endif  // BRAVE_BROWSER_ANDROID_GOOGLE_SIGNIN_GOOGLE_SIGNIN_PAGE_H_
+diff --git a/browser/brave_content_browser_client.cc b/browser/brave_content_browser_client.cc
+index 6c15a7022fd6d599dbb33bda57ede0bb395b40a3..6383a757bae27ce88f7249f062ef1b9b8787f42d 100644
+--- a/browser/brave_content_browser_client.cc
++++ b/browser/brave_content_browser_client.cc
+@@ -339,6 +339,10 @@ using extensions::ChromeContentBrowserClientExtensionsPart;
+ #include "ui/base/resource/resource_bundle_android.h"
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
++#if BUILDFLAG(IS_ANDROID)
++#include "brave/browser/android/google_signin/google_signin_page.h"
++#endif
++
+ #if BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+ #include "brave/browser/extensions/android/web_store_desktop_mode_tab_helper.h"
+ #endif
+@@ -1879,6 +1883,9 @@ bool BraveContentBrowserClient::OverrideWebPreferencesAfterNavigation(
+ #if BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+   changed |= extensions::UpdateViewportMetaForWebStore(web_contents, prefs);
+ #endif
++#if BUILDFLAG(IS_ANDROID)
++  changed |= google_signin::UpdateViewportMeta(web_contents, prefs);
++#endif
+ 
+   return UpdateGlobalPrivacyControlWebPreference(web_contents, prefs) ||
+          changed;
+@@ -1897,6 +1904,9 @@ void BraveContentBrowserClient::OverrideWebPreferences(
+ #if BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+   extensions::UpdateViewportMetaForWebStore(web_contents, web_prefs);
+ #endif
++#if BUILDFLAG(IS_ANDROID)
++  google_signin::UpdateViewportMeta(web_contents, web_prefs);
++#endif
+ 
+   // WebPreferences are rebuilt from defaults on every recompute (theme, font
+   // and other pref changes), so derive `is_tor_window` here. Otherwise the
+diff --git a/browser/sources.gni b/browser/sources.gni
+index b4a09242de50fffddee552adc2c4cb68521ac185..d6f79258e6fd52eb0ceb39cfc4a110ee21ba7d96 100644
+--- a/browser/sources.gni
++++ b/browser/sources.gni
+@@ -653,6 +653,7 @@ if (is_android) {
+ 
+   brave_chrome_browser_deps += [
+     "//brave/browser/android:android_browser_process",
++    "//brave/browser/android/google_signin",
+     "//brave/browser/android:tabs_impl",
+     "//brave/browser/android/preferences",
+     "//brave/browser/android/safe_browsing:buildflags",
+diff --git a/browser/ui/android/strings/android_brave_strings.grd b/browser/ui/android/strings/android_brave_strings.grd
+index cb44bce685972b19f129570170aa9e98388b4262..1761673c7df2e5f270b77ea81a0a8b876d56952a 100644
+--- a/browser/ui/android/strings/android_brave_strings.grd
++++ b/browser/ui/android/strings/android_brave_strings.grd
+@@ -769,6 +769,18 @@ This file contains all "about" strings.  It is set to NOT be translated, in tran
+       <message name="IDS_WEBSITE_SETTINGS_ADD_SITE_DESCRIPTION_AUTOPLAY" desc="The description for the allow autoplay of muted videos for website dialog.">
+         Allow autoplay of muted videos for a specific site.
+       </message>
++      <message name="IDS_GOOGLE_SIGNIN_NOT_CONFIGURED" desc="Shown when the browser was built without a Google client ID and secret.">
++        This build has no Google client ID and secret
++      </message>
++      <message name="IDS_GOOGLE_SIGNIN_FAILED" desc="Shown when Google account sign-in cannot finish.">
++        Couldn’t finish signing in. Check your connection and try again.
++      </message>
++      <message name="IDS_GOOGLE_SIGNIN_REFUSED" desc="Shown when Google does not accept this browser for account sign-in.">
++        Google didn’t allow this browser to sign in
++      </message>
++      <message name="IDS_GOOGLE_SIGNIN_OTHER_ACCOUNT" desc="Shown when the user signs in again with an account other than the expected one.">
++        You signed in with a different account
++      </message>
+       <!-- GOOGLE SIGN IN SITE SETTING -->
+       <message name="IDS_GOOGLE_SIGN_IN_TITLE" desc="Label for G sign-in site settings.">
+         Google Sign-In
+diff --git a/build/android/config.gni b/build/android/config.gni
+index d7d0b664002b9ec15059836bc3b0e35e2bb70fcd..11b82582e790fd511d3ea879cf49dd01b581c6b9 100644
+--- a/build/android/config.gni
++++ b/build/android/config.gni
+@@ -175,6 +175,7 @@ brave_jni_headers_sources = [
+   "//brave/android/java/org/chromium/chrome/browser/brave_news/BraveNewsControllerFactory.java",
+   "//brave/android/java/org/chromium/chrome/browser/browsing_data/BraveShortcutsUtils.java",
+   "//brave/android/java/org/chromium/chrome/browser/cosmetic_filters/BraveCosmeticFiltersUtils.java",
++  "//brave/android/java/org/chromium/chrome/browser/google_signin/GoogleSigninActivity.java",
+   "//brave/android/java/org/chromium/chrome/browser/misc_metrics/MiscAndroidMetricsFactory.java",
+   "//brave/android/java/org/chromium/chrome/browser/ntp/SponsoredRichMediaWebView.java",
+   "//brave/android/java/org/chromium/chrome/browser/ntp_background_images/NTPBackgroundImagesBridge.java",
+diff --git a/components/signin/public/android/java/src/org/chromium/components/signin/EncryptedFile.java b/components/signin/public/android/java/src/org/chromium/components/signin/EncryptedFile.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..0fcbbe6f29891032c60e53b8ee31de0e20176e65
+--- /dev/null
++++ b/components/signin/public/android/java/src/org/chromium/components/signin/EncryptedFile.java
+@@ -0,0 +1,96 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.components.signin;
++
++import android.security.keystore.KeyGenParameterSpec;
++import android.security.keystore.KeyProperties;
++
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++
++import java.io.File;
++import java.io.FileOutputStream;
++import java.io.IOException;
++import java.nio.file.Files;
++import java.nio.file.StandardCopyOption;
++import java.security.GeneralSecurityException;
++import java.security.KeyStore;
++
++import javax.crypto.Cipher;
++import javax.crypto.KeyGenerator;
++import javax.crypto.SecretKey;
++import javax.crypto.spec.GCMParameterSpec;
++
++/** A file encrypted with a key that never leaves the Android Keystore. Methods block on disk. */
++@NullMarked
++final class EncryptedFile {
++    private static final String KEY_ALIAS = "browser_google_accounts";
++    private static final int IV_LENGTH = 12;
++
++    private final File mFile;
++
++    EncryptedFile(File file) {
++        mFile = file;
++    }
++
++    boolean exists() {
++        return mFile.exists();
++    }
++
++    /** Creates or returns the encryption key. */
++    private static SecretKey key() throws GeneralSecurityException, IOException {
++        KeyStore keys = KeyStore.getInstance("AndroidKeyStore");
++        keys.load(null);
++        if (keys.getKey(KEY_ALIAS, null) instanceof SecretKey existing) return existing;
++        KeyGenerator generator =
++                KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
++        generator.init(
++                new KeyGenParameterSpec.Builder(
++                                KEY_ALIAS,
++                                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
++                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
++                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
++                        .setKeySize(256)
++                        .build());
++        return generator.generateKey();
++    }
++
++    /**
++     * @return The contents, or null if the file is missing or cannot be decrypted because the key
++     *     is gone or the file is damaged.
++     */
++    byte @Nullable [] read() throws IOException {
++        if (!mFile.exists()) return null;
++        byte[] data = Files.readAllBytes(mFile.toPath());
++        if (data.length <= IV_LENGTH) return null;
++        try {
++            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
++            cipher.init(Cipher.DECRYPT_MODE, key(), new GCMParameterSpec(128, data, 0, IV_LENGTH));
++            return cipher.doFinal(data, IV_LENGTH, data.length - IV_LENGTH);
++        } catch (GeneralSecurityException e) {
++            // Do not log the exception: it adds nothing actionable.
++            return null;
++        }
++    }
++
++    /** Replaces the file in one step: a crash leaves either the old or the new contents. */
++    void write(byte[] plain) throws IOException {
++        File pending = new File(mFile.getPath() + ".new");
++        try (var out = new FileOutputStream(pending)) {
++            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
++            cipher.init(Cipher.ENCRYPT_MODE, key());
++            out.write(cipher.getIV());
++            out.write(cipher.doFinal(plain));
++            out.getFD().sync();
++        } catch (GeneralSecurityException e) {
++            throw new IOException("Cannot encrypt " + mFile.getName());
++        }
++        Files.move(
++                pending.toPath(),
++                mFile.toPath(),
++                StandardCopyOption.REPLACE_EXISTING,
++                StandardCopyOption.ATOMIC_MOVE);
++    }
++}
+diff --git a/components/signin/public/android/java/src/org/chromium/components/signin/GoogleTokenClient.java b/components/signin/public/android/java/src/org/chromium/components/signin/GoogleTokenClient.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..75cf6b59d5336cfe7f6b3ac417db45c061028a39
+--- /dev/null
++++ b/components/signin/public/android/java/src/org/chromium/components/signin/GoogleTokenClient.java
+@@ -0,0 +1,191 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.components.signin;
++
++import androidx.annotation.WorkerThread;
++
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.net.ChromiumNetworkAdapter;
++import org.chromium.net.NetworkTrafficAnnotationTag;
++
++import java.io.ByteArrayOutputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.net.HttpURLConnection;
++import java.net.URL;
++import java.net.URLEncoder;
++import java.nio.charset.StandardCharsets;
++
++/** Google's OAuth token requests, in the form desktop Chromium sends them. */
++@NullMarked
++public final class GoogleTokenClient {
++    // Same scope as Chromium's GaiaConstants::kOAuth1LoginScope.
++    private static final String LOGIN_SCOPE = "https://www.google.com/accounts/OAuthLogin";
++    private static final int TIMEOUT_MILLIS = 30_000;
++    private static final int MAX_RESPONSE = 1024 * 1024;
++
++    private static final NetworkTrafficAnnotationTag TRAFFIC_ANNOTATION =
++            NetworkTrafficAnnotationTag.createComplete(
++                    "android_browser_google_token",
++                    """
++                    semantics {
++                      sender: "Google account sign-in"
++                      description: "Exchanges, refreshes or revokes a Google account token."
++                      trigger: "Signing in, signing out, or using Google account sync."
++                      data: "OAuth client configuration and the account's token."
++                      destination: GOOGLE_OWNED_SERVICE
++                    }
++                    policy {
++                      cookies_allowed: NO
++                      setting: "Sign out in Settings to stop these requests."
++                      chrome_policy {
++                        SigninAllowed { SigninAllowed: false }
++                      }
++                    }\
++                    """);
++
++    /** Google understood the request and refused it. Retrying cannot help. */
++    public static final class RejectedException extends Exception {
++        /** OAuth error code, such as "invalid_grant". Contains no account data. */
++        public final String code;
++
++        RejectedException(String code) {
++            super(code);
++            this.code = code;
++        }
++    }
++
++    private final String mClientId;
++    private final String mClientSecret;
++    private final String mTokenUrl;
++    private final String mRevokeUrl;
++
++    /**
++     * @param config Client ID, client secret, token URL and revocation URL.
++     */
++    public GoogleTokenClient(String[] config) {
++        mClientId = config[0];
++        mClientSecret = config[1];
++        mTokenUrl = config[2];
++        mRevokeUrl = config[3];
++    }
++
++    /** Exchanges the one-time code from Google's sign-in page for a refresh token. */
++    @WorkerThread
++    public String exchange(String code, String deviceId) throws IOException, RejectedException {
++        JSONObject reply =
++                post(
++                        mTokenUrl,
++                        "scope", LOGIN_SCOPE,
++                        "grant_type", "authorization_code",
++                        "client_id", mClientId,
++                        "client_secret", mClientSecret,
++                        "code", code,
++                        "device_id", deviceId,
++                        "device_type", "chrome");
++        // A bound token only works together with a hardware key that this client does not offer.
++        if ("bound_to_key".equalsIgnoreCase(reply.optString("refresh_token_type"))) {
++            throw new RejectedException("bound_token");
++        }
++        return required(reply, "refresh_token");
++    }
++
++    /** Requests a short-lived access token. {@code scopes} are separated by spaces. */
++    @WorkerThread
++    public AccessTokenData refresh(String refreshToken, String scopes)
++            throws IOException, RejectedException {
++        JSONObject reply =
++                post(
++                        mTokenUrl,
++                        "client_id", mClientId,
++                        "client_secret", mClientSecret,
++                        "grant_type", "refresh_token",
++                        "refresh_token", refreshToken,
++                        "scope", scopes);
++        long lifetime = reply.optLong("expires_in", 0);
++        // Chromium caches the token until this time, so renew it a little early.
++        long expiry =
++                lifetime <= 0
++                        ? AccessTokenData.NO_KNOWN_EXPIRATION_TIME
++                        : System.currentTimeMillis() / 1000 + Math.max(lifetime - 60, 1);
++        return new AccessTokenData(required(reply, "access_token"), expiry);
++    }
++
++    @WorkerThread
++    public void revoke(String refreshToken) throws IOException, RejectedException {
++        post(mRevokeUrl, "token", refreshToken);
++    }
++
++    private static String required(JSONObject reply, String name) throws IOException {
++        String value = reply.optString(name);
++        if (value.isEmpty()) throw new IOException("Unexpected token response");
++        return value;
++    }
++
++    private static JSONObject post(String url, String... fields)
++            throws IOException, RejectedException {
++        StringBuilder form = new StringBuilder();
++        for (int i = 0; i < fields.length; i += 2) {
++            if (i > 0) form.append('&');
++            form.append(fields[i]).append('=').append(URLEncoder.encode(fields[i + 1], "UTF-8"));
++        }
++        byte[] body = form.toString().getBytes(StandardCharsets.UTF_8);
++        var connection =
++                (HttpURLConnection)
++                        ChromiumNetworkAdapter.openConnection(new URL(url), TRAFFIC_ANNOTATION);
++        try {
++            connection.setRequestMethod("POST");
++            // A redirect could resend the secret to another host.
++            connection.setInstanceFollowRedirects(false);
++            connection.setUseCaches(false);
++            connection.setConnectTimeout(TIMEOUT_MILLIS);
++            connection.setReadTimeout(TIMEOUT_MILLIS);
++            connection.setDoOutput(true);
++            connection.setFixedLengthStreamingMode(body.length);
++            connection.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
++            try (var out = connection.getOutputStream()) {
++                out.write(body);
++            }
++            int status = connection.getResponseCode();
++            JSONObject reply =
++                    read(status == 200 ? connection.getInputStream() : connection.getErrorStream());
++            if (status == 200) return reply;
++            String code = reply.optString("error");
++            boolean retryable =
++                    status < 400
++                            || status >= 500
++                            || status == 408
++                            || status == 429
++                            || code.equals("rate_limit_exceeded")
++                            || code.equals("internal_failure");
++            if (retryable) throw new IOException("Google token service returned " + status);
++            throw new RejectedException(code.isEmpty() ? "http_" + status : code);
++        } finally {
++            connection.disconnect();
++        }
++    }
++
++    private static JSONObject read(@Nullable InputStream stream) throws IOException {
++        if (stream == null) return new JSONObject();
++        var data = new ByteArrayOutputStream();
++        try (stream) {
++            byte[] buffer = new byte[4096];
++            for (int count; (count = stream.read(buffer)) > 0; ) {
++                data.write(buffer, 0, count);
++                if (data.size() > MAX_RESPONSE) throw new IOException("Token response too large");
++            }
++        }
++        try {
++            return new JSONObject(data.toString("UTF-8"));
++        } catch (JSONException e) {
++            // Error pages can be HTML. The status code decides what happens next.
++            return new JSONObject();
++        }
++    }
++}
+diff --git a/components/signin/public/android/java/src/org/chromium/components/signin/WebAccountManagerDelegate.java b/components/signin/public/android/java/src/org/chromium/components/signin/WebAccountManagerDelegate.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..ea6396b9c414ac5854786ac1082a3d54f1c3229c
+--- /dev/null
++++ b/components/signin/public/android/java/src/org/chromium/components/signin/WebAccountManagerDelegate.java
+@@ -0,0 +1,256 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.components.signin;
++
++import android.accounts.Account;
++import android.accounts.AccountManager;
++import android.app.Activity;
++import android.content.Intent;
++import android.os.Bundle;
++
++import org.chromium.base.Callback;
++import org.chromium.base.task.PostTask;
++import org.chromium.base.task.TaskTraits;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.build.annotations.ServiceImpl;
++import org.chromium.chrome.browser.google_signin.GoogleSigninActivity;
++import org.chromium.google_apis.gaia.GaiaId;
++import org.chromium.google_apis.gaia.GoogleServiceAuthError;
++import org.chromium.google_apis.gaia.GoogleServiceAuthErrorState;
++import org.chromium.ui.base.IntentRequestTracker;
++
++import java.io.IOException;
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++
++/**
++ * Accounts signed in through Google's web page. The phone's account list only suggests which
++ * account to use, and removing a suggested account from the phone also signs it out here.
++ */
++@NullMarked
++@ServiceImpl(AccountManagerDelegate.class)
++public final class WebAccountManagerDelegate extends BaseAccountManagerDelegate {
++    // A switch signs one account out and the next one in. Wait before treating it as a sign-out.
++    private static final long SWITCH_WINDOW_MILLIS = 10_000;
++
++    private final AccountManager mManager = AccountManager.get(mContext);
++    private final WebAccountStore mStore = WebAccountStore.getInstance();
++
++    @Override
++    public void attachAccountsChangeObserver(AccountsChangeObserver observer) {
++        super.attachAccountsChangeObserver(observer);
++        mStore.setOnAdded(this::notifyAccountsChanged);
++        try {
++            mManager.addOnAccountsUpdatedListener(
++                    accounts -> observer.onAccountsChanged(),
++                    mMain,
++                    false,
++                    new String[] {AccountUtils.GOOGLE_ACCOUNT_TYPE});
++        } catch (SecurityException e) {
++            // Phone accounts are optional here.
++        }
++    }
++
++    @Override
++    public synchronized Account[] getAccountsSynchronous() throws AccountManagerDelegateException {
++        try {
++            List<String> phone = phoneAccounts();
++            Map<String, GaiaId> ids = new HashMap<>();
++            List<Account> accounts = new ArrayList<>();
++            for (WebAccountStore.Entry entry : mStore.list()) {
++                if (phone != null && !entry.deviceName.isEmpty()
++                        && !phone.contains(entry.deviceName)) {
++                    removeAndRevoke(entry.id);
++                    continue;
++                }
++                ids.put(entry.email, entry.id);
++                accounts.add(new Account(entry.email, AccountUtils.GOOGLE_ACCOUNT_TYPE));
++            }
++            publish(ids);
++            return accounts.toArray(new Account[0]);
++        } catch (IOException e) {
++            throw new AccountManagerDelegateException("Cannot read browser accounts");
++        }
++    }
++
++    /** Names of Google accounts the phone lets this app see, or null if the list is unavailable. */
++    private @Nullable List<String> phoneAccounts() {
++        try {
++            List<String> names = new ArrayList<>();
++            for (Account account : mManager.getAccountsByType(AccountUtils.GOOGLE_ACCOUNT_TYPE)) {
++                names.add(account.name);
++            }
++            return names;
++        } catch (SecurityException e) {
++            return null;
++        }
++    }
++
++    private void removeAndRevoke(GaiaId id) throws IOException {
++        WebAccountStore.Entry entry = mStore.remove(id);
++        WebVaultKeyStore.getInstance().remove(id);
++        if (entry == null) return;
++        String[] config = GoogleSigninActivity.getClientConfig();
++        if (config == null) return;
++        PostTask.postTask(
++                TaskTraits.BEST_EFFORT_MAY_BLOCK,
++                () -> {
++                    try {
++                        new GoogleTokenClient(config).revoke(entry.refreshToken);
++                    } catch (IOException | GoogleTokenClient.RejectedException e) {
++                        // The token is already deleted from this phone. Revoking it is a courtesy.
++                    }
++                });
++    }
++
++    @Override
++    protected void onSignedOut(@Nullable GaiaId id) {
++        if (id == null) return;
++        inBackground(() -> mStore.setSignedOut(id, true));
++        mMain.postDelayed(
++                () -> {
++                    boolean switched = primaryId() != null;
++                    inBackground(
++                            () -> {
++                                if (switched) {
++                                    mStore.setSignedOut(id, false);
++                                } else {
++                                    removeAndRevoke(id);
++                                    notifyAccountsChanged();
++                                }
++                            });
++                },
++                SWITCH_WINDOW_MILLIS);
++    }
++
++    private interface StoreTask {
++        void run() throws IOException;
++    }
++
++    private static void inBackground(StoreTask task) {
++        PostTask.postTask(
++                TaskTraits.USER_VISIBLE_MAY_BLOCK,
++                () -> {
++                    try {
++                        task.run();
++                    } catch (IOException e) {
++                        // The next account refresh reads the store again and reports the failure.
++                    }
++                });
++    }
++
++    @Override
++    protected AccessTokenData requestToken(Account account, GaiaId id, String scopes)
++            throws AuthException {
++        String[] config = GoogleSigninActivity.getClientConfig();
++        try {
++            WebAccountStore.Entry entry = mStore.find(id);
++            if (entry == null || config == null) throw rejected(new IllegalStateException());
++            return new GoogleTokenClient(config).refresh(entry.refreshToken, scopes);
++        } catch (IOException e) {
++            throw new AuthException(AuthException.TRANSIENT, new IOException());
++        } catch (GoogleTokenClient.RejectedException e) {
++            // Only a refused grant means the user must sign in again. A refused scope must not
++            // make Chromium treat the whole account as signed out.
++            int state =
++                    switch (e.code) {
++                        case "invalid_grant" -> GoogleServiceAuthErrorState.INVALID_GAIA_CREDENTIALS;
++                        case "invalid_scope", "restricted_client", "access_denied",
++                                "admin_policy_enforced" ->
++                                GoogleServiceAuthErrorState.SCOPE_LIMITED_UNRECOVERABLE_ERROR;
++                        default -> GoogleServiceAuthErrorState.SERVICE_ERROR;
++                    };
++            throw new AuthException(
++                    "Google refused a token request: " + e.code,
++                    new SecurityException(),
++                    new GoogleServiceAuthError(state));
++        }
++    }
++
++    @Override
++    public void invalidateAccessToken(String authToken) {
++        // Chromium drops the token from its own cache, which is the only one.
++    }
++
++    @Override
++    public void createAddAccountIntent(
++            @Nullable String prefilledEmail, Callback<@Nullable Intent> callback) {
++        mMain.post(
++                () -> callback.onResult(
++                        GoogleSigninActivity.createIntent(mContext, prefilledEmail, null)));
++    }
++
++    /** Opens Google's page for one account and reports whether that same account signed in. */
++    private void signInAgain(Account account, Activity activity, Callback<Boolean> callback) {
++        GaiaId id = visibleId(account);
++        int session = mSession;
++        mMain.post(
++                () -> {
++                    IntentRequestTracker tracker = trackerFor(activity);
++                    if (id == null || !isCurrent(account, id, session) || tracker == null
++                            || activity.isFinishing() || activity.isDestroyed()) {
++                        callback.onResult(false);
++                        return;
++                    }
++                    int request =
++                            tracker.showCancelableIntent(
++                                    GoogleSigninActivity.createIntent(mContext, account.name, id),
++                                    (code, data) ->
++                                            callback.onResult(
++                                                    code == Activity.RESULT_OK
++                                                            && isCurrent(account, id, session)),
++                                    null);
++                    if (request < 0) callback.onResult(false);
++                });
++    }
++
++    @Override
++    public void updateCredentials(
++            Account account, Activity activity, @Nullable Callback<Boolean> callback) {
++        signInAgain(
++                account,
++                activity,
++                success -> {
++                    if (callback != null) callback.onResult(success);
++                });
++    }
++
++    @Override
++    public void confirmCredentials(
++            Account account, @Nullable Activity activity, Callback<@Nullable Bundle> callback) {
++        if (activity != null) {
++            signInAgain(
++                    account,
++                    activity,
++                    success -> {
++                        Bundle reply = new Bundle();
++                        reply.putBoolean(AccountManager.KEY_BOOLEAN_RESULT, success);
++                        callback.onResult(reply);
++                    });
++            return;
++        }
++        GaiaId id = visibleId(account);
++        PostTask.postTask(
++                TaskTraits.USER_VISIBLE_MAY_BLOCK,
++                () -> {
++                    WebAccountStore.Entry entry = null;
++                    try {
++                        entry = id == null ? null : mStore.find(id);
++                    } catch (IOException e) {
++                        // Reported as null below.
++                    }
++                    Bundle reply = null;
++                    if (entry != null) {
++                        reply = new Bundle();
++                        reply.putLong(
++                                AccountManager.KEY_LAST_AUTHENTICATED_TIME, entry.authTimeMillis);
++                    }
++                    mMain.post(callback.bind(reply));
++                });
++    }
++}
+diff --git a/components/signin/public/android/java/src/org/chromium/components/signin/WebAccountStore.java b/components/signin/public/android/java/src/org/chromium/components/signin/WebAccountStore.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..2aa5be9f5f569b6c0d12687b17ec7aa7e5a12802
+--- /dev/null
++++ b/components/signin/public/android/java/src/org/chromium/components/signin/WebAccountStore.java
+@@ -0,0 +1,208 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.components.signin;
++
++import org.chromium.base.ContextUtils;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.google_apis.gaia.GaiaId;
++
++import java.io.ByteArrayInputStream;
++import java.io.ByteArrayOutputStream;
++import java.io.DataInputStream;
++import java.io.DataOutputStream;
++import java.io.File;
++import java.io.IOException;
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.List;
++import java.util.Locale;
++import java.util.UUID;
++
++/**
++ * Google accounts signed in to this browser. The file is encrypted with a key that never leaves the
++ * Android Keystore, and it is excluded from backups. Methods block on disk and Keystore access.
++ */
++@NullMarked
++public class WebAccountStore {
++    private static final int VERSION = 1;
++
++    /** One signed-in account. */
++    public static final class Entry {
++        public final String email;
++        public final GaiaId id;
++        final String refreshToken;
++
++        /** Name of the matching phone account, or empty if the account is only in this browser. */
++        final String deviceName;
++
++        final long authTimeMillis;
++        final boolean signedOut;
++
++        public Entry(
++                String email, GaiaId id, String refreshToken, String deviceName, long authTime) {
++            this(email, id, refreshToken, deviceName, authTime, false);
++        }
++
++        private Entry(
++                String email,
++                GaiaId id,
++                String refreshToken,
++                String deviceName,
++                long authTime,
++                boolean signedOut) {
++            this.email = email;
++            this.id = id;
++            this.refreshToken = refreshToken;
++            this.deviceName = deviceName;
++            this.authTimeMillis = authTime;
++            this.signedOut = signedOut;
++        }
++
++        private Entry withSignedOut(boolean value) {
++            return new Entry(email, id, refreshToken, deviceName, authTimeMillis, value);
++        }
++    }
++
++    private static class Holder {
++        static final WebAccountStore INSTANCE =
++                new WebAccountStore(
++                        new File(
++                                ContextUtils.getApplicationContext().getNoBackupFilesDir(),
++                                "google_accounts"));
++    }
++
++    private final EncryptedFile mFile;
++    private @Nullable List<Entry> mEntries;
++    private String mDeviceId = "";
++    private volatile @Nullable Runnable mOnAdded;
++
++    WebAccountStore(File file) {
++        mFile = new EncryptedFile(file);
++    }
++
++    public static WebAccountStore getInstance() {
++        return Holder.INSTANCE;
++    }
++
++    /** Sets what to run, on a background thread, after an account is added or signs in again. */
++    void setOnAdded(Runnable onAdded) {
++        mOnAdded = onAdded;
++    }
++
++    private List<Entry> load() throws IOException {
++        if (mEntries != null) return mEntries;
++        List<Entry> entries = new ArrayList<>();
++        String deviceId = UUID.randomUUID().toString();
++        // Unreadable tokens are unusable. The user signs in again.
++        byte[] plain = mFile.read();
++        if (plain != null) {
++            try (var in = new DataInputStream(new ByteArrayInputStream(plain))) {
++                if (in.readInt() != VERSION) throw new IOException("Unknown account file version");
++                deviceId = in.readUTF();
++                for (int count = in.readInt(); count > 0; count--) {
++                    Entry entry =
++                            new Entry(
++                                    in.readUTF(),
++                                    new GaiaId(in.readUTF()),
++                                    in.readUTF(),
++                                    in.readUTF(),
++                                    in.readLong(),
++                                    in.readBoolean());
++                    // The process ended while this account was being signed out.
++                    if (!entry.signedOut) entries.add(entry);
++                }
++            }
++        }
++        mDeviceId = deviceId;
++        mEntries = entries;
++        return entries;
++    }
++
++    private void save(List<Entry> entries) throws IOException {
++        var plain = new ByteArrayOutputStream();
++        try (var out = new DataOutputStream(plain)) {
++            out.writeInt(VERSION);
++            out.writeUTF(mDeviceId);
++            out.writeInt(entries.size());
++            for (Entry entry : entries) {
++                out.writeUTF(entry.email);
++                out.writeUTF(entry.id.toString());
++                out.writeUTF(entry.refreshToken);
++                out.writeUTF(entry.deviceName);
++                out.writeLong(entry.authTimeMillis);
++                out.writeBoolean(entry.signedOut);
++            }
++        }
++        mFile.write(plain.toByteArray());
++        mEntries = entries;
++    }
++
++    public synchronized List<Entry> list() throws IOException {
++        return Collections.unmodifiableList(new ArrayList<>(load()));
++    }
++
++    public synchronized @Nullable Entry find(GaiaId id) throws IOException {
++        for (Entry entry : load()) {
++            if (entry.id.equals(id)) return entry;
++        }
++        return null;
++    }
++
++    /** Stable identifier Google uses to group this installation's tokens. */
++    public synchronized String deviceId() throws IOException {
++        List<Entry> entries = load();
++        if (!mFile.exists()) save(entries);
++        return mDeviceId;
++    }
++
++    public void put(Entry entry) throws IOException {
++        putInternal(entry);
++        if (mOnAdded != null) mOnAdded.run();
++    }
++
++    private synchronized void putInternal(Entry entry) throws IOException {
++        List<Entry> next = new ArrayList<>();
++        for (Entry old : load()) {
++            // An address can move to a different account, so neither key may be duplicated.
++            if (!old.id.equals(entry.id) && !old.email.equals(entry.email)) next.add(old);
++        }
++        next.add(entry);
++        save(next);
++    }
++
++    /** Removes and returns an account so that its token can be revoked. */
++    public synchronized @Nullable Entry remove(GaiaId id) throws IOException {
++        Entry removed = find(id);
++        if (removed == null) return null;
++        List<Entry> next = new ArrayList<>(load());
++        next.remove(removed);
++        save(next);
++        return removed;
++    }
++
++    /** Marks an account so that it is dropped if the process ends before sign-out completes. */
++    public synchronized void setSignedOut(GaiaId id, boolean signedOut) throws IOException {
++        List<Entry> next = new ArrayList<>();
++        for (Entry entry : load()) {
++            next.add(entry.id.equals(id) ? entry.withSignedOut(signedOut) : entry);
++        }
++        save(next);
++    }
++
++    /** Whether two addresses name the same mailbox. Gmail ignores dots and has two domains. */
++    public static boolean sameEmail(String first, String second) {
++        return canonical(first).equals(canonical(second));
++    }
++
++    private static String canonical(String email) {
++        String lower = email.trim().toLowerCase(Locale.ROOT);
++        int at = lower.lastIndexOf('@');
++        if (at < 0) return lower;
++        String domain = lower.substring(at + 1);
++        if (!domain.equals("gmail.com") && !domain.equals("googlemail.com")) return lower;
++        return lower.substring(0, at).replace(".", "") + "@gmail.com";
++    }
++}
+diff --git a/components/signin/public/android/java/src/org/chromium/components/signin/WebVaultKeyStore.java b/components/signin/public/android/java/src/org/chromium/components/signin/WebVaultKeyStore.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..d59b1b1c21da9b9aef9fa4dee6816f72dcf97163
+--- /dev/null
++++ b/components/signin/public/android/java/src/org/chromium/components/signin/WebVaultKeyStore.java
+@@ -0,0 +1,123 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.components.signin;
++
++import org.chromium.base.ContextUtils;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.google_apis.gaia.GaiaId;
++
++import java.io.ByteArrayInputStream;
++import java.io.ByteArrayOutputStream;
++import java.io.DataInputStream;
++import java.io.DataOutputStream;
++import java.io.File;
++import java.io.IOException;
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++
++/**
++ * Sync encryption keys that Google's page handed over after the user verified it is them. Encrypted
++ * and excluded from backups, like the accounts. Methods block on disk and Keystore access.
++ */
++@NullMarked
++public class WebVaultKeyStore {
++    private static final int VERSION = 1;
++
++    /** All keys of one account, oldest first, with consecutive versions. */
++    public static final class Keys {
++        public final List<byte[]> keys;
++        public final int lastVersion;
++
++        public Keys(List<byte[]> keys, int lastVersion) {
++            this.keys = keys;
++            this.lastVersion = lastVersion;
++        }
++
++        public int versionAt(int index) {
++            return lastVersion - (keys.size() - 1 - index);
++        }
++    }
++
++    private static class Holder {
++        static final WebVaultKeyStore INSTANCE =
++                new WebVaultKeyStore(
++                        new File(
++                                ContextUtils.getApplicationContext().getNoBackupFilesDir(),
++                                "google_vault_keys"));
++    }
++
++    private final EncryptedFile mFile;
++    private @Nullable Map<String, Keys> mKeys;
++
++    WebVaultKeyStore(File file) {
++        mFile = new EncryptedFile(file);
++    }
++
++    public static WebVaultKeyStore getInstance() {
++        return Holder.INSTANCE;
++    }
++
++    private Map<String, Keys> load() throws IOException {
++        if (mKeys != null) return mKeys;
++        Map<String, Keys> all = new HashMap<>();
++        // Without readable keys the user verifies again, so damage is not an error.
++        byte[] plain = mFile.read();
++        if (plain != null) {
++            try (var in = new DataInputStream(new ByteArrayInputStream(plain))) {
++                if (in.readInt() != VERSION) throw new IOException("Unknown key file version");
++                for (int accounts = in.readInt(); accounts > 0; accounts--) {
++                    String id = in.readUTF();
++                    int lastVersion = in.readInt();
++                    List<byte[]> keys = new ArrayList<>();
++                    for (int count = in.readInt(); count > 0; count--) {
++                        byte[] key = new byte[in.readInt()];
++                        in.readFully(key);
++                        keys.add(key);
++                    }
++                    all.put(id, new Keys(keys, lastVersion));
++                }
++            }
++        }
++        mKeys = all;
++        return all;
++    }
++
++    private void save(Map<String, Keys> all) throws IOException {
++        var plain = new ByteArrayOutputStream();
++        try (var out = new DataOutputStream(plain)) {
++            out.writeInt(VERSION);
++            out.writeInt(all.size());
++            for (var account : all.entrySet()) {
++                out.writeUTF(account.getKey());
++                out.writeInt(account.getValue().lastVersion);
++                out.writeInt(account.getValue().keys.size());
++                for (byte[] key : account.getValue().keys) {
++                    out.writeInt(key.length);
++                    out.write(key);
++                }
++            }
++        }
++        mFile.write(plain.toByteArray());
++        mKeys = all;
++    }
++
++    public synchronized @Nullable Keys find(GaiaId id) throws IOException {
++        return load().get(id.toString());
++    }
++
++    public synchronized void put(GaiaId id, Keys keys) throws IOException {
++        Map<String, Keys> next = new HashMap<>(load());
++        next.put(id.toString(), keys);
++        save(next);
++    }
++
++    public synchronized void remove(GaiaId id) throws IOException {
++        Map<String, Keys> next = new HashMap<>(load());
++        if (next.remove(id.toString()) != null) save(next);
++    }
++}
+diff --git a/components/signin/public/android/java_sources.gni b/components/signin/public/android/java_sources.gni
+index f297e1acb9cf4aaa10a5ab2ddce99269465daa7b..f8e7f834ff817adb18df2612e079379574cefe1f 100644
+--- a/components/signin/public/android/java_sources.gni
++++ b/components/signin/public/android/java_sources.gni
+@@ -4,6 +4,10 @@
+ # You can obtain one at https://mozilla.org/MPL/2.0/.
+ 
+ brave_components_signin_java_sources = [
+-  "//brave/components/signin/public/android/java/src/org/chromium/components/signin/AndroidAccountManagerDelegate.java",
+   "//brave/components/signin/public/android/java/src/org/chromium/components/signin/BaseAccountManagerDelegate.java",
++  "//brave/components/signin/public/android/java/src/org/chromium/components/signin/EncryptedFile.java",
++  "//brave/components/signin/public/android/java/src/org/chromium/components/signin/GoogleTokenClient.java",
++  "//brave/components/signin/public/android/java/src/org/chromium/components/signin/WebAccountManagerDelegate.java",
++  "//brave/components/signin/public/android/java/src/org/chromium/components/signin/WebAccountStore.java",
++  "//brave/components/signin/public/android/java/src/org/chromium/components/signin/WebVaultKeyStore.java",
+ ]
+diff --git a/patches/chrome-browser-signin-BUILD.gn.patch b/patches/chrome-browser-signin-BUILD.gn.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..b3a4a099c54454a50627e1073f6a790d3204eee9
+--- /dev/null
++++ b/patches/chrome-browser-signin-BUILD.gn.patch
+@@ -0,0 +1,15 @@
++diff --git a/chrome/browser/signin/BUILD.gn b/chrome/browser/signin/BUILD.gn
++index 71d20da12017d28a2589ff7460201c313d451515..402498f491baf9c97d8c8e3af5a8d130a558b566 100644
++--- a/chrome/browser/signin/BUILD.gn
+++++ b/chrome/browser/signin/BUILD.gn
++@@ -244,6 +244,10 @@ source_set("impl") {
++     deps += [ "//chrome/browser/extensions" ]
++   }
++
+++  if (is_android) {
+++    deps += [ "//brave/browser/android/google_signin" ]
+++  }
+++
++   if (enable_dice_support) {
++     sources += [
++       "account_switching_manager.cc",
+diff --git a/patches/chrome-browser-signin-chrome_signin_helper.cc.patch b/patches/chrome-browser-signin-chrome_signin_helper.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..509ebbb9bd0411f366bd2891cff52c1d26eaaf40
+--- /dev/null
++++ b/patches/chrome-browser-signin-chrome_signin_helper.cc.patch
+@@ -0,0 +1,51 @@
++diff --git a/chrome/browser/signin/chrome_signin_helper.cc b/chrome/browser/signin/chrome_signin_helper.cc
++index 1f1cf41cdb6d5ddce0f8438330dfe1c587b76506..1e64a16a696edc74c7e231b844ae6ff72fc162bb 100644
++--- a/chrome/browser/signin/chrome_signin_helper.cc
+++++ b/chrome/browser/signin/chrome_signin_helper.cc
++@@ -45,6 +45,7 @@
++ #include "ui/base/page_transition_types.h"
++
++ #if BUILDFLAG(IS_ANDROID)
+++#include "brave/browser/android/google_signin/google_signin_page.h"
++ #include "chrome/browser/android/tab_android.h"
++ #include "chrome/browser/signin/android/signin_bridge.h"
++ #include "chrome/browser/signin/android/signin_bridge_factory.h"
++@@ -696,6 +697,16 @@ void FixAccountConsistencyRequestHeader(
++   if (is_off_the_record)
++     return;  // Account consistency is disabled in incognito.
++
+++#if BUILDFLAG(IS_ANDROID)
+++  if (content::WebContents* contents = request->GetWebContentsGetter().Run()) {
+++    if (auto* page =
+++            google_signin::GoogleSigninPage::FromWebContents(contents)) {
+++      page->PrepareRequest(request, redirect_url);
+++      return;
+++    }
+++  }
+++#endif
+++
++   // If new url is eligible to have the header, add it, otherwise remove it.
++
++   // Mirror header:
++@@ -747,6 +758,21 @@ void ProcessAccountConsistencyResponseHeaders(ResponseAdapter* response,
++     return;
++   }
++
+++#if BUILDFLAG(IS_ANDROID)
+++  if (content::WebContents* contents = response->GetWebContentsGetter().Run()) {
+++    if (auto* page =
+++            google_signin::GoogleSigninPage::FromWebContents(contents)) {
+++      page->OnGaiaResponse(response->GetHeaders());
+++      // Do not expose the authorization code to the page.
+++      if (response->GetHeaders() &&
+++          response->GetHeaders()->HasHeader(kDiceResponseHeader)) {
+++        response->RemoveHeader(kDiceResponseHeader);
+++      }
+++      return;
+++    }
+++  }
+++#endif
+++
++ #if BUILDFLAG(ENABLE_MIRROR)
++   // See if the response contains the X-Chrome-Manage-Accounts header. If so
++   // show the profile avatar bubble so that user can complete signin/out
+diff --git a/patches/chrome-browser-signin-services-android-java-src-org-chromium-chrome-browser-signin-services-SigninManagerImpl.java.patch b/patches/chrome-browser-signin-services-android-java-src-org-chromium-chrome-browser-signin-services-SigninManagerImpl.java.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..2681c9a480df7dcf04e465c416196d1aa2e9ae96
+--- /dev/null
++++ b/patches/chrome-browser-signin-services-android-java-src-org-chromium-chrome-browser-signin-services-SigninManagerImpl.java.patch
+@@ -0,0 +1,23 @@
++diff --git a/chrome/browser/signin/services/android/java/src/org/chromium/chrome/browser/signin/services/SigninManagerImpl.java b/chrome/browser/signin/services/android/java/src/org/chromium/chrome/browser/signin/services/SigninManagerImpl.java
++index 03fe4024d088f9a3d18cd440ab3dee94c943aa79..ad9237dd9d9b9d4e7b265648d8ea4aec49e88f80 100644
++--- a/chrome/browser/signin/services/android/java/src/org/chromium/chrome/browser/signin/services/SigninManagerImpl.java
+++++ b/chrome/browser/signin/services/android/java/src/org/chromium/chrome/browser/signin/services/SigninManagerImpl.java
++@@ -15,7 +15,6 @@ import org.jni_zero.NativeMethods;
++
++ import org.chromium.base.Callback;
++ import org.chromium.base.CallbackUtils;
++-import org.chromium.base.ContextUtils;
++ import org.chromium.base.Log;
++ import org.chromium.base.ObserverList;
++ import org.chromium.base.ThreadUtils;
++@@ -251,8 +250,8 @@ class SigninManagerImpl implements SigninManager, AccountsChangeObserver {
++         if (requireUpdatedPlayServices) {
++             return ExternalAuthUtils.getInstance().canUseGooglePlayServices();
++         }
++-        return !ExternalAuthUtils.getInstance()
++-                .isGooglePlayServicesMissing(ContextUtils.getApplicationContext());
+++        // Sign-in uses Google's web page, so it also works without Play services.
+++        return true;
++     }
++
++     @Override
+diff --git a/patches/chrome-browser-trusted_vault-trusted_vault_encryption_keys_tab_helper.cc.patch b/patches/chrome-browser-trusted_vault-trusted_vault_encryption_keys_tab_helper.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..90a8ab990a27504868270a902af449b31dcf313a
+--- /dev/null
++++ b/patches/chrome-browser-trusted_vault-trusted_vault_encryption_keys_tab_helper.cc.patch
+@@ -0,0 +1,68 @@
++diff --git a/chrome/browser/trusted_vault/trusted_vault_encryption_keys_tab_helper.cc b/chrome/browser/trusted_vault/trusted_vault_encryption_keys_tab_helper.cc
++index 501b7a6afa88ebc21dae4ba8f61dffef6e760d24..bb2387ddcd51948415a8b5ea5716e07a393c505d 100644
++--- a/chrome/browser/trusted_vault/trusted_vault_encryption_keys_tab_helper.cc
+++++ b/chrome/browser/trusted_vault/trusted_vault_encryption_keys_tab_helper.cc
++@@ -40,7 +40,7 @@
++
++ namespace {
++
++-#if !BUILDFLAG(IS_ANDROID)
+++#if 1  // Android receives keys too
++ // Convert a vector from TrustedVaultKey mojo structs to
++ // TrustedVaultKeyAndVersion.
++ std::vector<trusted_vault::TrustedVaultKeyAndVersion> ConvertFromMojomVaultKeys(
++@@ -74,7 +74,7 @@ class EncryptionKeyApi
++   }
++
++   // chrome::mojom::TrustedVaultEncryptionKeysExtension:
++-#if !BUILDFLAG(IS_ANDROID)
+++#if 1  // Android receives keys too
++   void SetEncryptionKeys(
++       const std::string& gaia_id,
++       base::flat_map<std::string,
++@@ -163,7 +163,7 @@ class EncryptionKeyApi
++         user_action_trigger_(user_action_trigger),
++         receivers_(content::WebContents::FromRenderFrameHost(rfh), this) {}
++
++-#if !BUILDFLAG(IS_ANDROID)
+++#if 1  // Android receives keys too
++   void AddEncryptionKeysForSecurityDomain(
++       const GaiaId& gaia_id,
++       trusted_vault::SecurityDomainId security_domain,
++@@ -175,6 +175,13 @@ class EncryptionKeyApi
++         "Sync.TrustedVaultJavascriptSetEncryptionKeysIsIncognito",
++         trusted_vault_service_ == nullptr);
++
+++#if BUILDFLAG(IS_ANDROID)
+++    // There is no passkey enclave here, only sync.
+++    if (security_domain != trusted_vault::SecurityDomainId::kChromeSync) {
+++      std::move(done_cb).Run();
+++      return;
+++    }
+++#else
++     if (security_domain == trusted_vault::SecurityDomainId::kPasskeys) {
++       if (!base::FeatureList::IsEnabled(device::kWebAuthnLocalGpmPasskeys)) {
++         if (enclave_manager_) {
++@@ -200,11 +207,13 @@ class EncryptionKeyApi
++                          std::move(keys), std::move(done_cb)));
++       return;
++     }
+++#endif
++
++     StoreKeysInTrustedVaultClient(gaia_id, security_domain, keys);
++     std::move(done_cb).Run();
++   }
++
+++#if !BUILDFLAG(IS_ANDROID)
++   void StorePasskeysEncryptionKeys(
++       const GaiaId& gaia_id,
++       std::vector<trusted_vault::TrustedVaultKeyAndVersion> keys,
++@@ -227,6 +236,8 @@ class EncryptionKeyApi
++     std::move(done_cb).Run();
++   }
++
+++#endif
+++
++   void StoreKeysInTrustedVaultClient(
++       const GaiaId& gaia_id,
++       trusted_vault::SecurityDomainId security_domain,
+diff --git a/patches/chrome-common-trusted_vault_encryption_keys_extension.mojom.patch b/patches/chrome-common-trusted_vault_encryption_keys_extension.mojom.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..57f10244f0890db6594644d5d4ecb9a18717115e
+--- /dev/null
++++ b/patches/chrome-common-trusted_vault_encryption_keys_extension.mojom.patch
+@@ -0,0 +1,10 @@
++diff --git a/chrome/common/trusted_vault_encryption_keys_extension.mojom b/chrome/common/trusted_vault_encryption_keys_extension.mojom
++index 35c8cf9b8accd58fe6f1b61e7b3f801df28197d1..81f8c15093ebb7eb21a928171fcee68e51444b4e 100644
++--- a/chrome/common/trusted_vault_encryption_keys_extension.mojom
+++++ b/chrome/common/trusted_vault_encryption_keys_extension.mojom
++@@ -18,5 +18,4 @@ interface TrustedVaultEncryptionKeysExtension {
++   // `encryption_keys` is a map of trusted vault name to a set of keys for that
++   // vault.
++-  [EnableIfNot=is_android]
++   SetEncryptionKeys(string gaia_id, map<string,
++                     array<TrustedVaultKey>> encryption_keys) => ();
+diff --git a/patches/chrome-renderer-trusted_vault_encryption_keys_extension.cc.patch b/patches/chrome-renderer-trusted_vault_encryption_keys_extension.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..788194261cd95be0a9df165ce2e4311b5834e808
+--- /dev/null
++++ b/patches/chrome-renderer-trusted_vault_encryption_keys_extension.cc.patch
+@@ -0,0 +1,49 @@
++diff --git a/chrome/renderer/trusted_vault_encryption_keys_extension.cc b/chrome/renderer/trusted_vault_encryption_keys_extension.cc
++index 17492e98d5b4b6e54201d3d3960be1fc72a88c17..f5c74345ced8342ad7f165e83b0c30e2fe35b97c 100644
++--- a/chrome/renderer/trusted_vault_encryption_keys_extension.cc
+++++ b/chrome/renderer/trusted_vault_encryption_keys_extension.cc
++@@ -36,7 +36,7 @@
++ #include "v8/include/v8-object.h"
++ #include "v8/include/v8-primitive.h"
++
++-#if !BUILDFLAG(IS_ANDROID)
+++#if 1  // Android receives keys too
++ #include "components/trusted_vault/trusted_vault_server_constants.h"
++ #endif  // !BUILDFLAG(IS_ANDROID)
++
++@@ -53,7 +53,7 @@ std::vector<uint8_t> ArrayBufferAsBytes(
++   return std::vector<uint8_t>(start, UNSAFE_TODO(start + length));
++ }
++
++-#if !BUILDFLAG(IS_ANDROID)
+++#if 1  // Android receives keys too
++ // Converts a vector of raw encryption key bytes for the chromesync domain to
++ // TrustedVaultKey mojo structs. Because for chromesync keys passed via the
++ // `chrome.setSyncEncryptionKeys()` JS API, we only receive the key version of
++@@ -198,7 +198,7 @@ enum class ValidArgs {
++   kValidArgs,
++ };
++
++-#if !BUILDFLAG(IS_ANDROID)
+++#if 1  // Android receives keys too
++ void RecordCallToSetSyncEncryptionKeysToUma(ValidArgs args) {
++   base::UmaHistogramBoolean(
++       "Sync.TrustedVaultJavascriptSetEncryptionKeysValidArgs",
++@@ -358,7 +358,7 @@ void TrustedVaultEncryptionKeysExtension::Install() {
++   // available. Namely, TrustedVaultClientAndroid::StoreKeys() isn't implemented
++   // because there is no underlying Android API to invoke, given that sign in
++   // and reauth flows are handled outside the browser.
++-#if !BUILDFLAG(IS_ANDROID)
+++#if 1  // Android receives keys too
++   if (!InstallFunction(
++           isolate, context, chrome, "setSyncEncryptionKeys",
++           base::BindRepeating(
++@@ -380,7 +380,7 @@ void TrustedVaultEncryptionKeysExtension::Install() {
++                           weak_this));
++ }
++
++-#if !BUILDFLAG(IS_ANDROID)
+++#if 1  // Android receives keys too
++ void TrustedVaultEncryptionKeysExtension::SetSyncEncryptionKeys(
++     gin::Arguments* args) {
++   DCHECK(render_frame());
+diff --git a/patches/chrome-renderer-trusted_vault_encryption_keys_extension.h.patch b/patches/chrome-renderer-trusted_vault_encryption_keys_extension.h.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..813e77fd9cd5be9fb78a4c57204b520eb052d9d0
+--- /dev/null
++++ b/patches/chrome-renderer-trusted_vault_encryption_keys_extension.h.patch
+@@ -0,0 +1,13 @@
++diff --git a/chrome/renderer/trusted_vault_encryption_keys_extension.h b/chrome/renderer/trusted_vault_encryption_keys_extension.h
++index bb742fb77d54a6159fd2068308cc59a86d674314..3dfd011fec5d628f4788a255fdde0576aa6ae12e 100644
++--- a/chrome/renderer/trusted_vault_encryption_keys_extension.h
+++++ b/chrome/renderer/trusted_vault_encryption_keys_extension.h
++@@ -44,7 +44,7 @@ class TrustedVaultEncryptionKeysExtension
++   explicit TrustedVaultEncryptionKeysExtension(content::RenderFrame* frame);
++
++   void Install();
++-#if !BUILDFLAG(IS_ANDROID)
+++#if 1  // Android receives keys too
++   void SetSyncEncryptionKeys(gin::Arguments* args);
++   void SetSyncEncryptionKeysContinue(
++       gin::Arguments* args,

@@ -1,0 +1,1176 @@
+diff --git a/android/java/brave-res/layout/brave_sync_add_laptop.xml b/android/java/brave-res/layout/brave_sync_add_laptop.xml
+deleted file mode 100644
+index 41b2e05ca25cd468dc124a8289a7c8a420b82246..0000000000000000000000000000000000000000
+--- a/android/java/brave-res/layout/brave_sync_add_laptop.xml
++++ /dev/null
+@@ -1,110 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!-- Copyright (c) 2019 The Brave Authors. All rights reserved.
+-     This Source Code Form is subject to the terms of the Mozilla Public
+-     License, v. 2.0. If a copy of the MPL was not distributed with this file,
+-     You can obtain one at https://mozilla.org/MPL/2.0/.
+--->
+-
+-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:id="@+id/view_add_laptop"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:fillViewport="true"
+-    android:layout_marginHorizontal="20dp"
+-    android:layout_marginTop="30dp"
+-    android:layout_marginBottom="20dp" >
+-
+-    <LinearLayout android:orientation="vertical"
+-        android:layout_height="wrap_content"
+-        android:layout_width="match_parent"
+-        android:paddingHorizontal="2dip"
+-        android:paddingTop="2dip" >
+-
+-        <LinearLayout
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:gravity="center"
+-            android:orientation="vertical"
+-            android:paddingHorizontal="15dip"
+-            android:paddingBottom="15dip">
+-
+-            <TextView
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                android:text="@string/brave_sync_add_laptop_text_title"
+-                style="@style/BraveSyncTitleTextHeadingH4"
+-                android:gravity="top" />
+-
+-            <TextView
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                android:text="@string/brave_sync_add_laptop_text"
+-                android:gravity="top"
+-                android:layout_marginTop="20dp"
+-                style="@style/BraveSyncDescriptionTextDefaultRegular"  />
+-
+-            <TextView android:id="@+id/brave_sync_warning_text_add_laptop"
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                style="@style/BraveSyncRedWarningTextSmallSemibold"
+-                android:text="@string/brave_sync_code_warning"
+-                android:layout_marginTop="20dp" />
+-
+-        </LinearLayout>
+-
+-        <FrameLayout
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:paddingHorizontal="15dip"
+-            android:layout_marginTop="10dp" >
+-
+-            <TextView android:id="@+id/brave_sync_add_device_code_words"
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                android:gravity="start|top"
+-                android:textSize="12sp"
+-                android:background="@drawable/brave_sync_top_rounded"
+-                android:padding="16dip"
+-                android:textColor="@color/text_primary"
+-                style="@style/MonospaceSmall" />
+-        </FrameLayout>
+-
+-        <androidx.fragment.app.FragmentContainerView
+-            android:id="@+id/brave_sync_count_down_code_words"
+-            android:name="org.chromium.chrome.browser.settings.BraveSyncCodeCountdownFragment"
+-            android:layout_marginHorizontal="15dp"
+-            android:layout_width="match_parent"
+-            android:layout_height="0dp"
+-            android:layout_weight="1"
+-            android:layout_marginTop="30dp" />
+-
+-        <LinearLayout
+-            android:orientation="vertical"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:layout_gravity="bottom" >
+-
+-            <android.widget.Button android:id="@+id/brave_sync_copy_button"
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                android:text="@string/brave_sync_copy_button_text"
+-                style="@style/BraveSyncBottomButton"
+-                android:background="@android:color/transparent"
+-                android:textSize="14sp" />
+-
+-            <android.widget.Button android:id="@+id/brave_sync_btn_add_laptop_new_code"
+-                android:visibility="gone"
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                android:text="@string/brave_sync_generate_new_code_button"
+-                style="@style/BraveSyncButtonTransparent"/>
+-
+-            <android.widget.Button android:id="@+id/brave_sync_btn_add_laptop_done"
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                android:text="@string/brave_sync_btn_done"
+-                android:textSize="14sp"
+-                style="@style/BraveSyncButton"/>
+-        </LinearLayout>
+-    </LinearLayout>
+-</ScrollView>
+diff --git a/android/java/brave-res/layout/brave_sync_add_mobile.xml b/android/java/brave-res/layout/brave_sync_add_mobile.xml
+deleted file mode 100644
+index 9faccedb4494a4a271df8b8532baa2a7cbd0b069..0000000000000000000000000000000000000000
+--- a/android/java/brave-res/layout/brave_sync_add_mobile.xml
++++ /dev/null
+@@ -1,110 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!-- Copyright (c) 2019 The Brave Authors. All rights reserved.
+-     This Source Code Form is subject to the terms of the Mozilla Public
+-     License, v. 2.0. If a copy of the MPL was not distributed with this file,
+-     You can obtain one at https://mozilla.org/MPL/2.0/.
+--->
+-
+-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:id="@+id/view_add_mobile_device"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:fillViewport="true"
+-    android:layout_marginHorizontal="20dp"
+-    android:layout_marginTop="30dp"
+-    android:layout_marginBottom="20dp" >
+-
+-    <LinearLayout android:orientation="vertical"
+-        android:layout_height="wrap_content"
+-        android:layout_width="match_parent"
+-        android:paddingHorizontal="2dip"
+-        android:paddingTop="2dip" >
+-
+-        <LinearLayout
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:gravity="center"
+-            android:orientation="vertical"
+-            android:paddingHorizontal="15dip"
+-            android:paddingBottom="15dip">
+-
+-            <TextView
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                android:text="@string/brave_sync_scan_sync_code"
+-                style="@style/BraveSyncTitleTextHeadingH4"
+-                android:gravity="top" />
+-
+-            <TextView
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                android:text="@string/brave_sync_add_mobile_device_text"
+-                android:gravity="top"
+-                style="@style/BraveSyncDescriptionTextDefaultRegular"
+-                android:layout_marginTop="20dp" />
+-
+-            <TextView android:id="@+id/brave_sync_warning_text_add_mobile_device"
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                style="@style/BraveSyncRedWarningTextSmallSemibold"
+-                android:text="@string/brave_sync_code_warning"
+-                android:layout_marginTop="20dp"
+-                android:layout_marginBottom="15dp" />
+-        </LinearLayout>
+-
+-        <LinearLayout android:id="@+id/brave_sync_qr_containter"
+-            android:orientation="vertical"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:background="@drawable/brave_sync_top_rounded_light"
+-            android:layout_gravity="center"
+-            android:layout_marginBottom="30dp"
+-            android:padding="15dip"
+-            android:layout_marginHorizontal="30dip" >
+-
+-            <LinearLayout android:orientation="vertical"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                android:background="@drawable/brave_sync_qr_rounded"
+-                android:layout_gravity="center"
+-                android:paddingBottom="5dip"
+-                android:paddingTop="5dip"
+-                android:paddingHorizontal="5dip" >
+-
+-                <ImageView android:id="@+id/brave_sync_qr_code_image"
+-                    android:layout_width="200dp"
+-                    android:layout_height="200dp"
+-                    android:layout_gravity="center"
+-                    android:contentDescription="@string/brave_sync_btn_laptop" />
+-            </LinearLayout>
+-        </LinearLayout>
+-
+-        <androidx.fragment.app.FragmentContainerView
+-            android:id="@+id/brave_sync_count_down_qr"
+-            android:name="org.chromium.chrome.browser.settings.BraveSyncCodeCountdownFragment"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-
+-            android:layout_marginHorizontal="15dp"
+-            android:layout_marginBottom="15dp" />
+-
+-        <TextView android:layout_width="match_parent"
+-            android:layout_height="0px"
+-            android:layout_weight="1"
+-            android:background="@android:color/transparent" />
+-
+-        <android.widget.Button android:id="@+id/brave_sync_btn_add_mobile_new_code"
+-            android:visibility="gone"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:text="@string/brave_sync_generate_new_code_button"
+-            style="@style/BraveSyncButtonTransparent"/>
+-
+-        <android.widget.Button android:id="@+id/brave_sync_btn_done"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:text="@string/brave_sync_btn_done"
+-            style="@style/BraveSyncButton" />
+-
+-    </LinearLayout>
+-</ScrollView>
+diff --git a/android/java/brave-res/layout/brave_sync_device.xml b/android/java/brave-res/layout/brave_sync_device.xml
+deleted file mode 100644
+index 0668145fcb106fae947b3dc4b6c7d740f7204346..0000000000000000000000000000000000000000
+--- a/android/java/brave-res/layout/brave_sync_device.xml
++++ /dev/null
+@@ -1,44 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!-- Copyright (c) 2019 The Brave Authors. All rights reserved.
+-     This Source Code Form is subject to the terms of the Mozilla Public
+-     License, v. 2.0. If a copy of the MPL was not distributed with this file,
+-     You can obtain one at https://mozilla.org/MPL/2.0/.
+--->
+-
+-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:chrome="http://schemas.android.com/apk/res-auto"
+-    android:layout_height="wrap_content"
+-    android:layout_width="match_parent"
+-    android:paddingStart="15dip"
+-    android:paddingTop="8dip"
+-    android:paddingBottom="8dip"
+-    android:paddingEnd="15dip" >
+-
+-    <ImageView android:id="@+id/brave_sync_device_image"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:layout_centerVertical="true"
+-        android:contentDescription="@string/brave_sync_btn_mobile" />
+-
+-    <TextView android:id="@+id/brave_sync_device_text"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:textSize="16sp"
+-        android:textColor="?attr/colorOnSurface"
+-        android:layout_centerVertical="true"
+-        android:layout_toEndOf="@+id/brave_sync_device_image"
+-        android:layout_toStartOf="@+id/brave_sync_remove_device"
+-        android:paddingStart="10dip" />
+-
+-    <androidx.appcompat.widget.AppCompatImageView
+-        xmlns:app="http://schemas.android.com/apk/res-auto"
+-        android:id="@+id/brave_sync_remove_device"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        style="@style/ListItemEndIcon"
+-        android:contentDescription="@string/remove"
+-        android:src="@drawable/ic_delete_white_24dp"
+-        app:tint="@color/default_icon_color_tint_list"
+-        android:layout_centerVertical="true"
+-        android:layout_alignParentEnd="true" />
+-</RelativeLayout>
+diff --git a/android/java/brave-res/layout/brave_sync_done.xml b/android/java/brave-res/layout/brave_sync_done.xml
+deleted file mode 100644
+index c38b63021c72771097c668797b0a51698fb0ffca..0000000000000000000000000000000000000000
+--- a/android/java/brave-res/layout/brave_sync_done.xml
++++ /dev/null
+@@ -1,84 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!-- Copyright (c) 2019 The Brave Authors. All rights reserved.
+-     This Source Code Form is subject to the terms of the Mozilla Public
+-     License, v. 2.0. If a copy of the MPL was not distributed with this file,
+-     You can obtain one at https://mozilla.org/MPL/2.0/.
+--->
+-
+-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    android:id="@+id/view_sync_done"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent"
+-    android:fillViewport="true"
+-    android:fadeScrollbars="false"
+-    android:scrollbars="vertical">
+-
+-    <LinearLayout android:orientation="vertical"
+-        android:layout_height="wrap_content"
+-        android:layout_width="match_parent"
+-        android:paddingStart="2dip"
+-        android:paddingTop="2dip"
+-        android:paddingEnd="2dip" >
+-
+-        <TextView android:id="@+id/brave_sync_settings_title"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:text="@string/brave_sync_settings_title"
+-            android:textColor="@color/baseline_neutral_50"
+-            android:paddingStart="15dip"
+-            android:paddingTop="30dip"
+-            android:visibility="gone" />
+-
+-        <!-- <include layout="@layout/menu_separator"/> -->
+-
+-        <TextView android:id="@+id/brave_sync_settings_description"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:text="@string/brave_sync_settings_description"
+-            android:paddingStart="15dip"
+-            android:textColor="@color/baseline_neutral_50"
+-            android:visibility="gone" />
+-
+-        <TextView android:id="@+id/brave_sync_devices_title"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:text="@string/brave_sync_devices_title"
+-            android:paddingStart="15dip"
+-            android:paddingTop="30dip"
+-            android:textColor="@color/baseline_neutral_50" />
+-
+-        <LinearLayout android:id="@+id/brave_sync_devices"
+-            android:orientation="vertical"
+-            android:layout_height="wrap_content"
+-            android:layout_width="match_parent"/>
+-
+-        <TextView android:id="@+id/brave_sync_fake"
+-            android:layout_height="0dp"
+-            android:layout_weight="1"
+-            android:layout_width="match_parent"
+-            android:visibility="invisible" />
+-
+-        <android.widget.Button android:id="@+id/brave_sync_btn_add_device"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:text="@string/brave_sync_add_device_text"
+-            style="@style/BraveSyncButton" />
+-
+-        <android.widget.Button android:id="@+id/brave_sync_btn_show_categories"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:text="@string/brave_sync_categories_text"
+-            style="@style/BraveSyncButton"
+-            android:background="@android:color/transparent"
+-            android:textColor="?attr/globalTextButtonTextColor" />
+-
+-        <android.widget.Button android:id="@+id/brave_sync_btn_delete_account"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:text="@string/brave_sync_delete_account_text"
+-            style="@style/BraveSyncButton"
+-            android:background="@android:color/transparent"
+-            android:textColor="@color/systemfeedback_error_text" />
+-    </LinearLayout>
+-</ScrollView>
+diff --git a/android/java/brave-res/layout/brave_sync_layout.xml b/android/java/brave-res/layout/brave_sync_layout.xml
+deleted file mode 100644
+index f20b337184904b6c16a9df1448838ccce5f54cdb..0000000000000000000000000000000000000000
+--- a/android/java/brave-res/layout/brave_sync_layout.xml
++++ /dev/null
+@@ -1,319 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<!-- Copyright (c) 2019 The Brave Authors. All rights reserved.
+-     This Source Code Form is subject to the terms of the Mozilla Public
+-     License, v. 2.0. If a copy of the MPL was not distributed with this file,
+-     You can obtain one at https://mozilla.org/MPL/2.0/.
+- -->
+-
+-<LinearLayout android:id="@+id/brave_sync_layout"
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    android:orientation="vertical"
+-    android:layout_height="match_parent"
+-    android:layout_width="match_parent"
+-    android:background="@color/brave_sync_bg_color" >
+-
+-    <ScrollView android:id="@+id/view_sync_initial"
+-        android:layout_width="match_parent"
+-        android:layout_height="match_parent"
+-        android:fillViewport="true" >
+-
+-        <LinearLayout android:orientation="vertical"
+-            android:layout_height="wrap_content"
+-            android:layout_width="match_parent"
+-            android:paddingHorizontal="2dip"
+-            android:paddingTop="2dip" >
+-
+-            <ImageView android:id="@+id/brave_sync_image"
+-               android:layout_width="match_parent"
+-               android:layout_height="0px"
+-               android:layout_weight="3"
+-               app:srcCompat="@drawable/brave_sync"
+-               android:scaleType="centerInside"
+-               android:contentDescription="@null" />
+-
+-           <TextView android:id="@+id/brave_sync_text_initial"
+-               android:layout_width="match_parent"
+-               android:layout_height="0px"
+-               android:layout_weight="1"
+-               android:paddingHorizontal="15dip"
+-               android:text="@string/brave_sync_official"
+-               style="@style/BraveSyncTitleTextHeadingH4"
+-               android:gravity="center" />
+-
+-            <TextView
+-               android:layout_width="match_parent"
+-               android:layout_height="0px"
+-               android:layout_weight="1.4"
+-               android:paddingHorizontal="15dip"
+-               android:text="@string/brave_sync_description_page_1"
+-               android:gravity="top"
+-               style="@style/BraveSyncDescriptionTextDefaultRegular" />
+-
+-           <android.widget.Button android:id="@+id/brave_sync_btn_scan_chain_code"
+-               android:layout_width="match_parent"
+-               android:layout_height="wrap_content"
+-               android:text="@string/brave_sync_scan_chain_code"
+-               style="@style/BraveSyncButton" />
+-
+-           <android.widget.Button android:id="@+id/brave_sync_btn_start_new_chain"
+-               android:layout_width="match_parent"
+-               android:layout_height="wrap_content"
+-               android:text="@string/brave_sync_start_new_chain"
+-               style="@style/BraveSyncBottomButton"
+-               android:background="@android:color/transparent" />
+-
+-        </LinearLayout>
+-    </ScrollView>
+-
+-    <ScrollView android:id="@+id/view_sync_chain_code"
+-        android:layout_width="match_parent"
+-        android:layout_height="match_parent"
+-        android:fillViewport="true" >
+-
+-        <LinearLayout android:orientation="vertical"
+-            android:layout_height="wrap_content"
+-            android:layout_width="match_parent"
+-            android:paddingHorizontal="2dip"
+-            android:paddingTop="2dip" >
+-
+-            <RelativeLayout android:id="@+id/camera_layout"
+-                android:orientation="vertical"
+-                android:layout_width="match_parent"
+-                android:layout_height="0px"
+-                android:layout_weight="3.5" >
+-
+-                <org.chromium.chrome.browser.qrreader.CameraSourcePreview
+-                    android:id="@+id/preview"
+-                    android:layout_width="match_parent"
+-                    android:layout_height="match_parent"
+-                    android:scaleType="center"
+-                    android:paddingHorizontal="11dip"
+-                    android:paddingTop="11dip"
+-                    android:paddingBottom="11dip" />
+-
+-                <RelativeLayout android:id="@+id/camera_overlay"
+-                    android:layout_width="match_parent"
+-                    android:layout_height="match_parent"
+-                    android:background="@drawable/rounded_shape" >
+-
+-                    <ImageView android:id="@+id/camera_overlay_image"
+-                       android:layout_width="match_parent"
+-                       android:layout_height="match_parent"
+-                       android:src="@drawable/camera"
+-                       android:scaleType="center"
+-                       android:contentDescription="@null"
+-                       android:background="@android:color/transparent" />
+-
+-                </RelativeLayout>
+-
+-            </RelativeLayout>
+-
+-            <include layout="@layout/menu_separator"/>
+-
+-           <TextView android:id="@+id/brave_sync_text_sync_chain_code"
+-               android:layout_width="match_parent"
+-               android:layout_height="0px"
+-               android:layout_weight="1"
+-               android:layout_marginTop="20dp"
+-               android:paddingHorizontal="15dip"
+-               android:text="@string/brave_sync_qrcode_message_v2"
+-               style="@style/BraveSyncDescriptionTextDefaultRegular" />
+-
+-           <android.widget.Button android:id="@+id/brave_sync_btn_enter_code_words"
+-               android:layout_width="match_parent"
+-               android:layout_height="wrap_content"
+-               android:text="@string/enter_code_words_sync"
+-               style="@style/BraveSyncBottomButton"
+-               android:background="@android:color/transparent" />
+-
+-        </LinearLayout>
+-    </ScrollView>
+-
+-    <ScrollView android:id="@+id/view_sync_start_chain"
+-        android:layout_width="match_parent"
+-        android:layout_height="match_parent"
+-        android:layout_gravity="center_horizontal"
+-        android:fillViewport="true" >
+-
+-        <LinearLayout android:id="@+id/view_sync_start_chain_layout"
+-            android:orientation="vertical"
+-            android:layout_height="wrap_content"
+-            android:layout_width="match_parent"
+-            android:baselineAligned="false" >
+-
+-            <FrameLayout android:id="@+id/brave_sync_frame_mobile"
+-                android:layout_width="match_parent"
+-                android:layout_height="0px"
+-                android:layout_weight="1"
+-                android:paddingHorizontal="15dip"
+-                android:paddingTop="10dip"
+-                android:paddingBottom="10dip" >
+-
+-                <ImageButton android:id="@+id/brave_sync_btn_mobile"
+-                    android:layout_width="match_parent"
+-                    android:layout_height="match_parent"
+-                    app:srcCompat="@drawable/brave_sync_btn_mobile"
+-                    android:scaleType="centerInside"
+-                    android:paddingTop="12dp"
+-                    android:paddingBottom="44dp"
+-                    android:paddingHorizontal="12dp"
+-                    android:contentDescription="@string/brave_sync_btn_mobile"
+-                    android:background="@drawable/brave_sync_image_btn" />
+-
+-                <TextView android:layout_width="wrap_content"
+-                    android:layout_height="wrap_content"
+-                    android:layout_gravity="bottom|center_horizontal"
+-                    android:clickable="false"
+-                    android:text="@string/brave_sync_btn_mobile"
+-                    android:color="@color/black_alpha_65"
+-                    android:textSize="18sp"
+-                    android:textStyle="bold"
+-                    android:paddingBottom="20dip" />
+-
+-            </FrameLayout>
+-
+-            <FrameLayout android:id="@+id/brave_sync_frame_laptop"
+-                android:layout_width="match_parent"
+-                android:layout_height="0px"
+-                android:layout_weight="1"
+-                android:paddingHorizontal="15dip"
+-                android:paddingTop="10dip"
+-                android:paddingBottom="10dip" >
+-
+-                <ImageButton android:id="@+id/brave_sync_btn_laptop"
+-                    android:layout_width="match_parent"
+-                    android:layout_height="match_parent"
+-                    android:src="@drawable/brave_sync_btn_laptop"
+-                    android:contentDescription="@string/brave_sync_btn_laptop"
+-                    android:background="@drawable/brave_sync_image_btn" />
+-
+-                <TextView android:layout_width="wrap_content"
+-                    android:layout_height="wrap_content"
+-                    android:layout_gravity="bottom|center_horizontal"
+-                    android:clickable="false"
+-                    android:text="@string/brave_sync_btn_laptop"
+-                    android:color="@color/black_alpha_65"
+-                    android:textSize="18sp"
+-                    android:textStyle="bold"
+-                    android:paddingBottom="20dip" />
+-
+-            </FrameLayout>
+-
+-        </LinearLayout>
+-    </ScrollView>
+-
+-    <ScrollView android:id="@+id/view_enter_code_words"
+-        android:layout_width="match_parent"
+-        android:layout_height="match_parent"
+-        android:layout_marginHorizontal="20dp"
+-        android:fillViewport="true" >
+-
+-        <LinearLayout android:orientation="vertical"
+-            android:layout_height="wrap_content"
+-            android:layout_width="match_parent"
+-            android:paddingHorizontal="2dip"
+-            android:paddingTop="2dip" >
+-
+-            <EditText android:id="@+id/code_words"
+-                android:layout_width="match_parent"
+-                android:layout_height="0px"
+-                android:layout_weight="1"
+-                android:inputType="text|textMultiLine"
+-                android:singleLine="false"
+-                android:gravity="top|start"
+-                android:hint="@string/brave_sync_codewords_message"
+-                android:textSize="18sp"
+-                android:background="@drawable/brave_sync_top_rounded"
+-                android:paddingHorizontal="15dip"
+-                android:paddingTop="15dip"
+-                android:importantForAutofill="no"
+-                android:typeface="monospace" />
+-
+-            <LinearLayout android:orientation="horizontal"
+-                android:layout_height="wrap_content"
+-                android:layout_width="match_parent"
+-                android:layout_marginTop="20dp"
+-                android:paddingHorizontal="15dip"
+-                android:paddingBottom="15dip" >
+-
+-                <TextView android:id="@+id/brave_sync_text_word_count"
+-                    android:layout_width="0px"
+-                    android:layout_weight="1"
+-                    android:layout_height="wrap_content"
+-                    android:text="@string/brave_sync_word_count_text"
+-                    android:gravity="start|center"
+-                    android:textSize="16sp" />
+-
+-                <ImageButton android:id="@+id/brave_sync_paste_button"
+-                    android:layout_width="wrap_content"
+-                    android:layout_height="wrap_content"
+-                    android:src="@drawable/copy_paste"
+-                    app:tint="@color/default_icon_color_tint_list"
+-                    android:background="@android:color/transparent"
+-                    android:contentDescription="@string/brave_sync_word_count_text"
+-                    android:gravity="end|center" />
+-
+-            </LinearLayout>
+-
+-            <include layout="@layout/menu_separator"/>
+-
+-            <android.widget.Button android:id="@+id/brave_sync_confirm_code_words"
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                android:text="@string/brave_sync_confirm_code_words_text"
+-                style="@style/BraveSyncButton"
+-                android:layout_marginTop="15dip" />
+-
+-            <android.widget.Button android:id="@+id/brave_sync_btn_use_camera"
+-                android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                android:text="@string/brave_sync_use_camera_text"
+-                style="@style/BraveSyncBottomButton"
+-                android:background="@android:color/transparent" />
+-
+-        </LinearLayout>
+-
+-    </ScrollView>
+-
+-    <LinearLayout
+-        android:id="@+id/view_add_device_tab"
+-        android:orientation="vertical"
+-        android:layout_height="match_parent"
+-        android:layout_width="match_parent">
+-
+-        <com.google.android.material.tabs.TabLayout
+-            android:id="@+id/tab_layout"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            app:tabTextColor="?attr/colorOnSurfaceVariant"
+-            app:tabSelectedTextColor="?attr/globalTextButtonTextColor"
+-            app:tabIndicator="@drawable/brave_sync_tab_indicator"
+-            app:tabIndicatorFullWidth="false"
+-            app:tabIndicatorColor="?attr/globalTextButtonTextColor"
+-            android:background="@drawable/brave_sync_tab_layout_bg"
+-            app:tabTextAppearance="@style/BraveSyncTabsTextAppearance"
+-            app:tabRippleColor="@android:color/transparent">
+-
+-            <com.google.android.material.tabs.TabItem
+-                style="@style/DefaultSemibold"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                android:text="@string/brave_sync_qr_code" />
+-
+-            <com.google.android.material.tabs.TabItem
+-                style="@style/DefaultSemibold"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                android:text="@string/brave_sync_code_words" />
+-        </com.google.android.material.tabs.TabLayout>
+-
+-        <include layout="@layout/brave_sync_add_mobile" />
+-
+-        <include layout="@layout/brave_sync_add_laptop" />
+-
+-    </LinearLayout>
+-
+-    <include layout="@layout/brave_sync_done" />
+-
+-</LinearLayout>
+diff --git a/browser/about_flags.cc b/browser/about_flags.cc
+index 90484926a1f0c72c509ccba9e8be1367d9863a0e..c20d54395db277f10718dda6d36a9919fb45d91b 100644
+--- a/browser/about_flags.cc
++++ b/browser/about_flags.cc
+@@ -21,7 +21,6 @@
+ #include "brave/components/brave_rewards/core/buildflags/buildflags.h"
+ #include "brave/components/brave_rewards/core/features.h"
+ #include "brave/components/brave_shields/core/common/features.h"
+-#include "brave/components/brave_sync/features.h"
+ #include "brave/components/brave_vpn/common/buildflags/buildflags.h"
+ #include "brave/components/brave_wallet/common/buildflags/buildflags.h"
+ #include "brave/components/brave_wayback_machine/buildflags/buildflags.h"
+@@ -50,7 +49,6 @@
+ #include "components/content_settings/core/common/features.h"
+ #include "components/history/core/browser/features.h"
+ #include "components/omnibox/common/omnibox_features.h"
+-#include "components/sync/base/command_line_switches.h"
+ #include "components/translate/core/browser/translate_prefs.h"
+ #include "components/webui/flags/feature_entry.h"
+ #include "components/webui/flags/feature_entry_macros.h"
+@@ -236,10 +234,6 @@ const flags_ui::FeatureEntry::FeatureVariation
+          kAIChatWorkspaceNativeDirectories, nullptr}};
+ #endif  // BUILDFLAG(ENABLE_AI_CHAT)
+ 
+-namespace {
+-const char* const kBraveSyncImplLink[1] = {"https://github.com/brave/go-sync"};
+-}  // namespace
+-
+ #define SPEEDREADER_FEATURE_ENTRIES                                        \
+   IF_BUILDFLAG(                                                            \
+       ENABLE_SPEEDREADER,                                                  \
+@@ -611,17 +605,6 @@ const char* const kBraveSyncImplLink[1] = {"https://github.com/brave/go-sync"};
+       kOsAndroid,                                              \
+       FEATURE_VALUE_TYPE(features::kBraveAndroidExtensions),   \
+   })
+-#define BRAVE_ANDROID_SYNC_PASSWORDS_IN_PROFILE_STORE                      \
+-  EXPAND_FEATURE_ENTRIES({                                                 \
+-      "brave-android-sync-passwords-in-profile-store",                     \
+-      "Sync passwords in profile store",                                   \
+-      "Sync passwords via the profile store (like desktop) instead of "    \
+-      "the account store, migrating existing passwords on startup. Not "   \
+-      "cleanly reversible once enabled.",                                  \
+-      kOsAndroid,                                                          \
+-      FEATURE_VALUE_TYPE(                                                  \
+-          brave_sync::features::kBraveAndroidSyncPasswordsInProfileStore), \
+-  })
+ #else
+ #define BRAVE_BACKGROUND_VIDEO_PLAYBACK_ANDROID
+ #define BRAVE_YOUTUBE_FULLSCREEN_SETTINGS_WORKAROUND_ANDROID
+@@ -632,7 +615,6 @@ const char* const kBraveSyncImplLink[1] = {"https://github.com/brave/go-sync"};
+ #define BRAVE_ANDROID_TAB_GROUPS_SETTINGS
+ #define BRAVE_ANDROID_MERGE_INSTALL_PWA_AND_CREATE_SHORTCUT
+ #define BRAVE_ANDROID_EXTENSIONS
+-#define BRAVE_ANDROID_SYNC_PASSWORDS_IN_PROFILE_STORE
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
+ #if !BUILDFLAG(IS_ANDROID)
+@@ -1774,20 +1756,6 @@ constexpr flags_ui::FeatureEntry::Choice kVerticalTabMigrationChoices[] = {
+           kOsWin | kOsLinux | kOsMac,                                          \
+           FEATURE_VALUE_TYPE(features::kBraveRoundedCornersByDefault),         \
+       },                                                                       \
+-      {                                                                        \
+-          "brave-override-sync-server-url",                                    \
+-          "Override Brave Sync server URL",                                    \
+-          "Allows you to use a self-hosted server with Brave Sync. You can "   \
+-          "learn more about the server implementation in the repository link " \
+-          "mentioned below. "                                                  \
+-          "Note: Only HTTPS URLs are supported by default. HTTP URLs are "     \
+-          "only allowed for potentially trustworthy origins like localhost. "  \
+-          "Insecure URLs that don't meet these requirements will be ignored "  \
+-          "in favor of the official Brave-hosted server",                      \
+-          kOsAll,                                                              \
+-          STRING_VALUE_TYPE(syncer::kSyncServiceURL, ""),                      \
+-          kBraveSyncImplLink,                                                  \
+-      },                                                                       \
+       {                                                                        \
+           "brave-ad-block-only-mode",                                          \
+           "Adblock-Only mode availability",                                    \
+@@ -1805,14 +1773,6 @@ constexpr flags_ui::FeatureEntry::Choice kVerticalTabMigrationChoices[] = {
+           FEATURE_VALUE_TYPE(                                                  \
+               brave_shields::features::kShowUpdatedShieldsPanel),              \
+       },                                                                       \
+-      {                                                                        \
+-          "brave-sync-default-passwords",                                      \
+-          "Enable password syncing by default",                                \
+-          "Turn on password syncing when Sync is enabled.",                    \
+-          kOsAll,                                                              \
+-          FEATURE_VALUE_TYPE(                                                  \
+-              brave_sync::features::kBraveSyncDefaultPasswords),               \
+-      },                                                                       \
+       {                                                                        \
+           "brave-shred",                                                       \
+           "Enable Brave 'Shred' Feature",                                      \
+@@ -1849,7 +1809,6 @@ constexpr flags_ui::FeatureEntry::Choice kVerticalTabMigrationChoices[] = {
+   BRAVE_ANDROID_TAB_GROUPS_SETTINGS                                            \
+   BRAVE_ANDROID_MERGE_INSTALL_PWA_AND_CREATE_SHORTCUT                          \
+   BRAVE_ANDROID_EXTENSIONS                                                     \
+-  BRAVE_ANDROID_SYNC_PASSWORDS_IN_PROFILE_STORE                                \
+   BRAVE_CUSTOM_PROFILE_IMAGE_FEATURE_ENTRY                                     \
+   BRAVE_CUSTOM_SEARCH_ENGINES                                                  \
+   BRAVE_CHANGE_ACTIVE_TAB_ON_SCROLL_EVENT_FEATURE_ENTRIES                      \
+diff --git a/browser/android/BUILD.gn b/browser/android/BUILD.gn
+index 0abae1c24db4747be6c97a0886226b815d70737d..07be7d971edb17fa9d2c5aae6e8585255695daad 100644
+--- a/browser/android/BUILD.gn
++++ b/browser/android/BUILD.gn
+@@ -22,8 +22,6 @@ source_set("android_browser_process") {
+     "brave_relaunch_utils.cc",
+     "brave_shields_content_settings.cc",
+     "brave_shields_content_settings.h",
+-    "brave_sync_worker.cc",
+-    "brave_sync_worker.h",
+   ]
+ 
+   deps = [
+@@ -42,11 +40,6 @@ source_set("android_browser_process") {
+     "//brave/components/brave_shields/content/browser",
+     "//brave/components/brave_shields/core/browser",
+     "//brave/components/brave_shields/core/common",
+-    "//brave/components/brave_sync",
+-    "//brave/components/brave_sync:crypto",
+-    "//brave/components/brave_sync:prefs",
+-    "//brave/components/brave_sync:sync_service_impl_helper",
+-    "//brave/components/brave_sync:time_limited_codes",
+     "//brave/components/image_metadata_stripper/common",
+     "//chrome/android:jni_headers",
+     "//chrome/browser:browser_process",
+@@ -54,13 +47,11 @@ source_set("android_browser_process") {
+     "//chrome/browser/content_settings:content_settings_factory",
+     "//chrome/browser/lifetime",
+     "//chrome/browser/profiles:profile",
+-    "//chrome/browser/sync",
+     "//chrome/common",
+     "//components/content_settings/core/browser",
+     "//components/content_settings/core/browser:cookie_settings",
+     "//components/ntp_tiles",
+     "//components/prefs",
+-    "//components/sync",
+     "//components/translate/core/browser",
+     "//components/unified_consent",
+     "//components/webui/flags",
+diff --git a/browser/browser_context_keyed_service_factories.cc b/browser/browser_context_keyed_service_factories.cc
+index 6024d9586a98393e8f3ff5caa464b6867b94902b..b307b1a4aba517cddb1dd80526ba47fae934dcf0 100644
+--- a/browser/browser_context_keyed_service_factories.cc
++++ b/browser/browser_context_keyed_service_factories.cc
+@@ -23,7 +23,6 @@
+ #include "brave/browser/search_engines/search_engine_tracker.h"
+ #include "brave/browser/serp_metrics/serp_metrics_service_factory.h"
+ #include "brave/browser/skus/skus_service_factory.h"
+-#include "brave/browser/sync/brave_sync_alerts_service_factory.h"
+ #include "brave/browser/url_sanitizer/url_sanitizer_service_factory.h"
+ #include "brave/browser/webcompat_reporter/webcompat_reporter_service_factory.h"
+ #include "brave/components/ai_chat/core/common/buildflags/buildflags.h"
+@@ -212,8 +211,6 @@ void EnsureBrowserContextKeyedServiceFactoriesBuilt() {
+   request_otr::RequestOTRServiceFactory::GetInstance();
+ #endif
+ 
+-  BraveSyncAlertsServiceFactory::GetInstance();
+-
+ #if BUILDFLAG(ENABLE_CONTAINERS)
+   ContainersServiceFactory::GetInstance();
+ #endif
+diff --git a/browser/net/brave_common_static_redirect_network_delegate_helper.cc b/browser/net/brave_common_static_redirect_network_delegate_helper.cc
+index a54b59e9d844150d965c61a4438f4ac3068e4a26..3ed2b99920bc963f858f0a424f6ea086f842c580 100644
+--- a/browser/net/brave_common_static_redirect_network_delegate_helper.cc
++++ b/browser/net/brave_common_static_redirect_network_delegate_helper.cc
+@@ -80,7 +80,9 @@ int OnBeforeURLRequest_CommonStaticRedirectWorkForGURL(
+     return net::OK;
+   }
+ 
+-  if (clients4_pattern->MatchesHost(request_url)) {
++  if (clients4_pattern->MatchesHost(request_url) &&
++      request_url.path() != "/chrome-sync" &&
++      !base::StartsWith(request_url.path(), "/chrome-sync/")) {
+     replacements.SetSchemeStr("https");
+     replacements.SetHostStr(kBraveClients4Proxy);
+     *new_url = request_url.ReplaceComponents(replacements);
+diff --git a/browser/net/brave_common_static_redirect_network_delegate_helper_unittest.cc b/browser/net/brave_common_static_redirect_network_delegate_helper_unittest.cc
+index 54f48f9bd15a2c6a9e5f4b2fd65391a0c40bf63c..1ade6664cf369f431bfcb2858107408f73c1c24a 100644
+--- a/browser/net/brave_common_static_redirect_network_delegate_helper_unittest.cc
++++ b/browser/net/brave_common_static_redirect_network_delegate_helper_unittest.cc
+@@ -88,7 +88,7 @@ TYPED_TEST(BraveCommonStaticRedirectNetworkDelegateHelperTest,
+ 
+ TYPED_TEST(BraveCommonStaticRedirectNetworkDelegateHelperTest,
+            RedirectGoogleClients4) {
+-  const GURL url("https://clients4.google.com/chrome-sync/dev");
++  const GURL url("https://clients4.google.com/some-service/path");
+   auto request_info = this->MakeRequest(url);
+ 
+   int rc = OnBeforeURLRequest_CommonStaticRedirectWork(ResponseCallback(),
+@@ -100,6 +100,20 @@ TYPED_TEST(BraveCommonStaticRedirectNetworkDelegateHelperTest,
+   EXPECT_EQ(rc, net::OK);
+ }
+ 
++TYPED_TEST(BraveCommonStaticRedirectNetworkDelegateHelperTest,
++           DoNotRedirectGoogleChromeSync) {
++  for (const auto* path : {"/chrome-sync", "/chrome-sync/command/",
++                           "/chrome-sync/dev/command/", "/chrome-sync/event"}) {
++    const GURL url(std::string("https://clients4.google.com") + path);
++    auto request_info = this->MakeRequest(url);
++
++    int rc = OnBeforeURLRequest_CommonStaticRedirectWork(ResponseCallback(),
++                                                         request_info);
++    EXPECT_TRUE(request_info->new_url_spec().empty());
++    EXPECT_EQ(rc, net::OK);
++  }
++}
++
+ TYPED_TEST(BraveCommonStaticRedirectNetworkDelegateHelperTest,
+            RedirectBugsChromium) {
+   // Check when we will redirect.
+diff --git a/browser/profiles/BUILD.gn b/browser/profiles/BUILD.gn
+index 895ebd490c1f21e2aaef23d7c15b9772d415af02..a415a431b0d4d21d2e3423539075d6003676b659 100644
+--- a/browser/profiles/BUILD.gn
++++ b/browser/profiles/BUILD.gn
+@@ -123,10 +123,6 @@ source_set("profiles") {
+   if (enable_tor) {
+     deps += [ "//brave/components/tor" ]
+   }
+-
+-  if (is_android) {
+-    deps += [ "//brave/browser/password_manager/android:password_migration" ]
+-  }
+ }
+ 
+ source_set("util") {
+diff --git a/browser/profiles/brave_profile_manager.cc b/browser/profiles/brave_profile_manager.cc
+index bdf16b34232ffc5b82a3dd406aa7dfbb98edbec5..4d9988f4478592365c50f150f6d1266cb2a6555f 100644
+--- a/browser/profiles/brave_profile_manager.cc
++++ b/browser/profiles/brave_profile_manager.cc
+@@ -81,7 +81,6 @@
+ #if BUILDFLAG(IS_ANDROID)
+ #include <memory>
+ 
+-#include "brave/browser/password_manager/android/brave_account_to_profile_password_migration.h"
+ #include "chrome/browser/ui/webui/theme_source.h"
+ #include "content/public/browser/url_data_source.h"
+ #endif
+@@ -279,7 +278,6 @@ void BraveProfileManager::DoFinalInitForServices(Profile* profile,
+   // upstream WebUIs that don't register it. Desktop gets this from
+   // InstantService (crbug.com/40757220), which doesn't exist on Android.
+   content::URLDataSource::Add(profile, std::make_unique<ThemeSource>(profile));
+-  brave_password_manager::MaybeMigrateAccountPasswordsToProfileStore(profile);
+ #endif
+ }
+ 
+diff --git a/browser/sources.gni b/browser/sources.gni
+index 86c5a150fd7aa2d3fdb4f880a5ef57ce56f94fbd..b4a09242de50fffddee552adc2c4cb68521ac185 100644
+--- a/browser/sources.gni
++++ b/browser/sources.gni
+@@ -131,8 +131,6 @@ brave_chrome_browser_deps = [
+   "//brave/browser/serp_metrics:impl",
+   "//brave/browser/skus",
+   "//brave/browser/speech:chromium_impl",
+-  "//brave/browser/sync",
+-  "//brave/browser/sync:alerts",
+   "//brave/browser/themes",
+   "//brave/browser/translate",
+   "//brave/browser/ui",
+@@ -647,8 +645,6 @@ if (enable_brave_vpn_v2) {
+ if (is_android) {
+   brave_chrome_browser_sources += [
+     "//brave/browser/android/brave_init_android.cc",
+-    "//brave/browser/sync/brave_sync_devices_android.cc",
+-    "//brave/browser/sync/brave_sync_devices_android.h",
+     "//chrome/browser/bookmarks/bookmark_html_writer.cc",
+     "//chrome/browser/bookmarks/bookmark_html_writer.h",
+     "//chrome/browser/importer/profile_writer.cc",
+@@ -665,11 +661,9 @@ if (is_android) {
+     "//brave/browser/download/android:jni_headers",
+     "//brave/browser/ntp_background/android",
+     "//brave/browser/password_manager/android",
+-    "//brave/browser/password_manager/android:wipe_model_upon_sync_disabled_behavior",
+     "//brave/browser/ui/android/theme",
+     "//brave/browser/ui/webui/new_tab_takeover/android:new_tab_takeover",
+     "//brave/build/android:jni_headers",
+-    "//brave/components/brave_sync:sync_service_impl_helper",
+     "//chrome/android:jni_headers",
+     "//chrome/browser/bookmarks",
+     "//chrome/browser/history",
+diff --git a/build/commands/lib/buildArgs.ts b/build/commands/lib/buildArgs.ts
+index 145e3f39f36ba192f9b3ba0a815db381e6a486ee..b04e0ade9484c996219154795ca0f655fa89620c 100644
+--- a/build/commands/lib/buildArgs.ts
++++ b/build/commands/lib/buildArgs.ts
+@@ -91,6 +91,16 @@ export function getBuildArgs(config: Config) {
+ 
+   config.forwardEnvConfigVarsToObject(FORWARD_ENV_CONFIG_VARS_TO_GN_ARGS, args)
+ 
++  if (config.targetOS === 'android') {
++    // The build script passes only the values the selected sign-in method uses.
++    // Like desktop Chromium's, they are readable in the finished APK.
++    args.google_api_key = process.env.GOOGLE_API_KEY || undefined
++    args.google_default_client_id =
++      process.env.GOOGLE_DEFAULT_CLIENT_ID || undefined
++    args.google_default_client_secret =
++      process.env.GOOGLE_DEFAULT_CLIENT_SECRET || undefined
++  }
++
+   if (config.isOfficialBuild()) {
+     args.enable_updater = true
+   }
+diff --git a/chromium_src/chrome/browser/password_manager/factories/password_store_backend_factory.cc b/chromium_src/chrome/browser/password_manager/factories/password_store_backend_factory.cc
+index e446bf3e04b65a1c2651d8b1eeae42efd992a5e6..56e0e5ab4e0c5391cfc1a81f7b2e7f0f12434960 100644
+--- a/chromium_src/chrome/browser/password_manager/factories/password_store_backend_factory.cc
++++ b/chromium_src/chrome/browser/password_manager/factories/password_store_backend_factory.cc
+@@ -11,15 +11,6 @@
+ #include "components/password_manager/core/browser/password_store/password_store_built_in_backend.h"
+ #include "components/password_manager/core/browser/password_store/password_store_interface.h"
+ #include "components/sync/model/wipe_model_upon_sync_disabled_behavior.h"
+-
+-namespace brave_password_manager {
+-
+-// Implemented in
+-// //brave/browser/password_manager/android:wipe_model_upon_sync_disabled_behavior.
+-syncer::WipeModelUponSyncDisabledBehavior GetWipeModelUponSyncDisabledBehavior(
+-    password_manager::IsAccountStore is_account_store);
+-
+-}  // namespace brave_password_manager
+ #endif  // BUILDFLAG(IS_ANDROID)
+ 
+ #define CreatePasswordStoreBackend CreatePasswordStoreBackend_ChromiumImpl
+@@ -39,9 +30,11 @@ CreatePasswordStoreBackend(
+   std::unique_ptr<password_manager::LoginDatabase> login_db(
+       password_manager::CreateLoginDatabase(is_account_store,
+                                             login_db_directory, prefs));
+-  const syncer::WipeModelUponSyncDisabledBehavior behavior =
+-      brave_password_manager::GetWipeModelUponSyncDisabledBehavior(
+-          is_account_store);
++  // Account records belong to one signed-in user. Never migrate them to the
++  // persistent local store or expose them to the next account.
++  const auto behavior = is_account_store.value()
++                            ? syncer::WipeModelUponSyncDisabledBehavior::kAlways
++                            : syncer::WipeModelUponSyncDisabledBehavior::kNever;
+   CHECK(affiliation_service);
+   auto affiliated_match_helper =
+       std::make_unique<password_manager::AffiliatedMatchHelper>(
+diff --git a/chromium_src/chrome/browser/profiles/pref_service_builder_utils.cc b/chromium_src/chrome/browser/profiles/pref_service_builder_utils.cc
+index 538a84e6eec8436a141950bd08c00fccb3e50d17..c820c2f4bd05c40e35dfc19415330b34a7fbbc18 100644
+--- a/chromium_src/chrome/browser/profiles/pref_service_builder_utils.cc
++++ b/chromium_src/chrome/browser/profiles/pref_service_builder_utils.cc
+@@ -8,7 +8,6 @@
+ #include "brave/components/constants/pref_names.h"
+ #include "build/build_config.h"
+ #include "chrome/common/pref_names.h"
+-#include "components/signin/public/base/signin_pref_names.h"
+ #include "components/spellcheck/browser/pref_names.h"
+ #include "ui/color/system_theme.h"
+ 
+@@ -28,8 +27,6 @@ void RegisterProfilePrefs(bool is_signin_profile,
+   registry->SetDefaultPrefValue(
+       spellcheck::prefs::kSpellCheckUseSpellingService, base::Value(false));
+ 
+-  registry->SetDefaultPrefValue(prefs::kSigninAllowedOnNextStartup,
+-                                base::Value(false));
+ #if BUILDFLAG(IS_LINUX)
+   // Use brave theme by default instead of gtk theme.
+   registry->SetDefaultPrefValue(
+diff --git a/chromium_src/components/sync/service/sync_user_settings_impl.cc b/chromium_src/components/sync/service/sync_user_settings_impl.cc
+index 0fcbae78b679a3369ac9d34f8b095185d58696e0..6f9e75909a7e6db037612712e0dfb4f4610ff53c 100644
+--- a/chromium_src/components/sync/service/sync_user_settings_impl.cc
++++ b/chromium_src/components/sync/service/sync_user_settings_impl.cc
+@@ -8,16 +8,10 @@
+ namespace syncer {
+ namespace {
+ 
+-void BraveAdjustPreferredDataTypes(DataTypeSet* types, bool is_local_sync) {
+-  // Unconditional Brave exclusions.
+-  types->Remove(AUTOFILL_VALUABLE);
+-  types->Remove(AUTOFILL_VALUABLE_METADATA);
+-  // Brave types that don't work in local-sync mode (roaming profiles on
+-  // Windows). Listed here rather than inlined into the upstream
+-  // IsLocalSyncEnabled block to keep all Brave-side filtering in one place.
+-  if (is_local_sync) {
+-    types->Remove(AI_CHAT_CONVERSATION);
+-  }
++void BraveAdjustPreferredDataTypes(DataTypeSet* types, bool /*is_local_sync*/) {
++  // The account backend has no controllers for Brave's private wire types.
++  types->Remove(AI_CHAT_CONVERSATION);
++  types->Remove(BRAVE_NEWS);
+ }
+ 
+ }  // namespace
+diff --git a/patches/chrome-browser-search_engine_choice-search_engine_choice_service_factory.cc.patch b/patches/chrome-browser-search_engine_choice-search_engine_choice_service_factory.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..41088c9c1fd4288a50e53a6f60d3df7e872e8b5c
+--- /dev/null
++++ b/patches/chrome-browser-search_engine_choice-search_engine_choice_service_factory.cc.patch
+@@ -0,0 +1,15 @@
++diff --git a/chrome/browser/search_engine_choice/search_engine_choice_service_factory.cc b/chrome/browser/search_engine_choice/search_engine_choice_service_factory.cc
++index d78ecffa829edd4f0ae2fc258544416b910dfc43..ced89749e4c219de8fcfda0278e0926a5691da9d 100644
++--- a/chrome/browser/search_engine_choice/search_engine_choice_service_factory.cc
+++++ b/chrome/browser/search_engine_choice/search_engine_choice_service_factory.cc
++@@ -33,7 +33,9 @@ std::unique_ptr<KeyedService> BuildSearchEngineChoiceService(
++                       GetForProfile(&profile)),
++       CHECK_DEREF(
++           TemplateURLPrepopulateData::ResolverFactory::GetForProfile(&profile)),
++-      CHECK_DEREF(IdentityManagerFactory::GetForProfile(&profile)),
+++      // Private windows have their own search settings here, but no account.
+++      CHECK_DEREF(IdentityManagerFactory::GetForProfile(
+++          profile.GetOriginalProfile())),
++       CHECK_DEREF(policy::ManagementServiceFactory::GetForPlatform()),
++       CHECK_DEREF(ProfileMetricsServiceFactory::GetForProfile(&profile)));
++   service->Init();
+diff --git a/patches/components-sync-service-sync_prefs.cc.patch b/patches/components-sync-service-sync_prefs.cc.patch
+index 88901a6d52cb4d3bdbec4edeeba0b798f9bb5c2f..de00696f4c1aa4fa6022b1b6c34c415692cc363b 100644
+--- a/patches/components-sync-service-sync_prefs.cc.patch
++++ b/patches/components-sync-service-sync_prefs.cc.patch
+@@ -19,7 +19,7 @@ index fe5041c96482a705086080bacb6759eb0c03a810..05907779890d2d8e7fb6077a2e99b035
+  #endif
+ +    case UserSelectableType::kAIChat:
+ +    case UserSelectableType::kBraveNews:
+-+      return true;
+++      return false;
+    }
+    NOTREACHED();
+  }
+@@ -29,7 +29,7 @@ index fe5041c96482a705086080bacb6759eb0c03a810..05907779890d2d8e7fb6077a2e99b035
+                                                            gaia_id);
+ +    case UserSelectableType::kAIChat:
+ +    case UserSelectableType::kBraveNews:
+-+      return true;
+++      return false;
+    }
+    NOTREACHED();
+  }
+diff --git a/patches/components-sync_preferences-pref_model_associator.cc.patch b/patches/components-sync_preferences-pref_model_associator.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..4bf243e34205e7a62d2ff2c8b6bd6134ca634bb3
+--- /dev/null
++++ b/patches/components-sync_preferences-pref_model_associator.cc.patch
+@@ -0,0 +1,13 @@
++diff --git a/components/sync_preferences/pref_model_associator.cc b/components/sync_preferences/pref_model_associator.cc
++--- a/components/sync_preferences/pref_model_associator.cc
+++++ b/components/sync_preferences/pref_model_associator.cc
++@@ -447,4 +447,9 @@
++ void PrefModelAssociator::RegisterPref(std::string_view name) {
+++  // Brave marks additional preferences as syncable for its own chains.
+++  // Never register these with the account backend's model associator.
+++  if (client_ && !client_->GetSyncablePrefsDatabase().IsPreferenceSyncable(name)) {
+++    return;
+++  }
++   DCHECK(!registered_preferences_.contains(name));
++   DCHECK(!client_ ||
++          (client_->GetSyncablePrefsDatabase().IsPreferenceSyncable(name) &&
+diff --git a/rewrite/components/sync/service/sync_prefs.cc.yaml b/rewrite/components/sync/service/sync_prefs.cc.yaml
+index 67930405dcb60305409be51e8d808adc58163db9..e20e098fe84074f1a4f21f79ae77791e6a158dee 100644
+--- a/rewrite/components/sync/service/sync_prefs.cc.yaml
++++ b/rewrite/components/sync/service/sync_prefs.cc.yaml
+@@ -20,8 +20,7 @@ substitutions:
+               return prefs::internal::kSyncBraveNews;\2
+ 
+   - description: |-
+-      Mark kAIChat and kBraveNews as supported in transport mode, at the end of
+-      the switch in IsTypeSupportedInTransportMode.
++      Keep Brave-only data types out of account transport.
+     regex:
+       re_pattern:
+         '(SyncPrefs::IsTypeSupportedInTransportMode\(.*?switch \(type\)
+@@ -31,13 +30,10 @@ substitutions:
+         \1
+             case UserSelectableType::kAIChat:
+             case UserSelectableType::kBraveNews:
+-              return true;\2
++              return false;\2
+ 
+   - description: |-
+-      Mark kAIChat and kBraveNews as selected by default in transport mode, at
+-      the end of the switch in IsTypeSelectedByDefaultInTransportMode. Brave
+-      Sync doesn't use transport mode, so this only matters for upstream
+-      expectations about it.
++      Never select Brave-only data types for an account by default.
+     regex:
+       re_pattern:
+         '(SyncPrefs::IsTypeSelectedByDefaultInTransportMode\(.*?switch \(type\)
+@@ -47,4 +43,4 @@ substitutions:
+         \1
+             case UserSelectableType::kAIChat:
+             case UserSelectableType::kBraveNews:
+-              return true;\2
++              return false;\2

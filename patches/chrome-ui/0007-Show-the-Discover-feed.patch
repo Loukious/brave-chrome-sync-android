@@ -1,0 +1,757 @@
+diff --git a/android/brave_java_sources.gni b/android/brave_java_sources.gni
+index f51281b9bc086e778f70c44ea9d8206cdf68ad59..3d5352f0291b21b2314038d5b96b9eac219fddb8 100644
+--- a/android/brave_java_sources.gni
++++ b/android/brave_java_sources.gni
+@@ -224,6 +224,10 @@ brave_java_sources = [
+   "../../brave/android/java/org/chromium/chrome/browser/decentralized_dns/settings/RadioButtonGroupEnsOffchainResolveMethodPreference.java",
+   "../../brave/android/java/org/chromium/chrome/browser/decentralized_dns/settings/SnsSettingsFragment.java",
+   "../../brave/android/java/org/chromium/chrome/browser/decentralized_dns/settings/UnstoppableDomainsSettingsFragment.java",
++  "../../brave/android/java/org/chromium/chrome/browser/discover/DiscoverCard.java",
++  "../../brave/android/java/org/chromium/chrome/browser/discover/DiscoverHooks.java",
++  "../../brave/android/java/org/chromium/chrome/browser/discover/DiscoverImages.java",
++  "../../brave/android/java/org/chromium/chrome/browser/discover/DiscoverListRenderer.java",
+   "../../brave/android/java/org/chromium/chrome/browser/document/BraveLauncherActivity.java",
+   "../../brave/android/java/org/chromium/chrome/browser/download/settings/BraveDownloadSettings.java",
+   "../../brave/android/java/org/chromium/chrome/browser/externalnav/BraveExternalNavigationHandler.java",
+diff --git a/android/java/org/chromium/chrome/browser/discover/DiscoverCard.java b/android/java/org/chromium/chrome/browser/discover/DiscoverCard.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..6fce443c2f144971561b1f47950ba9055e65f801
+--- /dev/null
++++ b/android/java/org/chromium/chrome/browser/discover/DiscoverCard.java
+@@ -0,0 +1,192 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.chrome.browser.discover;
++
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++
++import java.nio.ByteBuffer;
++import java.nio.charset.CharacterCodingException;
++import java.nio.charset.StandardCharsets;
++import java.util.ArrayList;
++import java.util.List;
++import java.util.Locale;
++
++/**
++ * What one feed card says. Cards are protocol buffers of an undocumented type, so this reads their
++ * texts and links and works out which is which, instead of relying on field numbers.
++ */
++@NullMarked
++final class DiscoverCard {
++    private static final int MAX_DEPTH = 40;
++
++    final String title;
++    final String url;
++    final @Nullable String imageUrl;
++    final @Nullable String iconUrl;
++    final @Nullable String publisher;
++
++    private DiscoverCard(
++            String title,
++            String url,
++            @Nullable String imageUrl,
++            @Nullable String iconUrl,
++            @Nullable String publisher) {
++        this.title = title;
++        this.url = url;
++        this.imageUrl = imageUrl;
++        this.iconUrl = iconUrl;
++        this.publisher = publisher;
++    }
++
++    /** Returns the card, or null if it is not a story, for example a spacer or a notice. */
++    static @Nullable DiscoverCard parse(byte[] data) {
++        List<String> texts = new ArrayList<>();
++        collect(data, 0, data.length, 0, texts);
++        String title = null;
++        String url = null;
++        String image = null;
++        String icon = null;
++        String publisher = null;
++        for (String text : texts) {
++            if (text.startsWith("https://") || text.startsWith("http://")) {
++                String host = host(text);
++                boolean picture = host.endsWith("gstatic.com") || host.endsWith("ggpht.com")
++                        || host.endsWith("googleusercontent.com") || host.endsWith("ytimg.com");
++                if (picture) {
++                    if (text.contains("favicon") || text.contains("/faviconV2")) {
++                        if (icon == null) icon = text;
++                    } else if (image == null) {
++                        image = text;
++                    }
++                } else if (url == null && !host.equals("google.com")
++                        && (!host.endsWith(".google.com") || host.equals("news.google.com"))) {
++                    url = text;
++                }
++            } else if (isSentence(text)) {
++                if (title == null || text.length() > title.length()) title = text;
++            } else if (publisher == null && isName(text)) {
++                publisher = text;
++            }
++        }
++        return title == null || url == null
++                ? null
++                : new DiscoverCard(title, url, image, icon, publisher);
++    }
++
++    private static String host(String url) {
++        int start = url.indexOf("//") + 2;
++        int end = start;
++        while (end < url.length() && "/:?#".indexOf(url.charAt(end)) < 0) end++;
++        return url.substring(start, end).toLowerCase(Locale.ROOT);
++    }
++
++    private static boolean isSentence(String text) {
++        return text.length() >= 20 && text.length() <= 400 && text.indexOf(' ') > 0
++                && text.indexOf('{') < 0 && text.indexOf('\n') < 0;
++    }
++
++    private static boolean isName(String text) {
++        return text.length() >= 2 && text.length() <= 40 && Character.isUpperCase(text.charAt(0))
++                && text.indexOf('_') < 0 && text.indexOf('/') < 0;
++    }
++
++    /** Lists every text inside a serialized message, in order. */
++    static List<String> texts(byte[] data) {
++        List<String> texts = new ArrayList<>();
++        collect(data, 0, data.length, 0, texts);
++        return texts;
++    }
++
++    private static void collect(byte[] data, int start, int end, int depth, List<String> out) {
++        Reader reader = new Reader(data, start, end);
++        while (reader.next()) {
++            if (reader.type != 2 || reader.length == 0) continue;
++            int from = reader.position - reader.length;
++            String text = text(data, from, reader.length);
++            if (text != null) {
++                out.add(text);
++            } else if (depth < MAX_DEPTH && isMessage(data, from, reader.position)) {
++                collect(data, from, reader.position, depth + 1, out);
++            }
++        }
++    }
++
++    private static boolean isMessage(byte[] data, int start, int end) {
++        Reader reader = new Reader(data, start, end);
++        while (reader.next()) {}
++        return !reader.failed;
++    }
++
++    /** Returns the bytes as text if every character is printable. */
++    private static @Nullable String text(byte[] data, int start, int length) {
++        for (int i = start; i < start + length; i++) {
++            if (data[i] >= 0 && data[i] < ' ' && data[i] != '\n' && data[i] != '\t') return null;
++        }
++        try {
++            return StandardCharsets.UTF_8
++                    .newDecoder()
++                    .decode(ByteBuffer.wrap(data, start, length))
++                    .toString();
++        } catch (CharacterCodingException e) {
++            return null;
++        }
++    }
++
++    /** Steps over the fields of one serialized message. */
++    private static final class Reader {
++        private final byte[] mData;
++        private final int mEnd;
++        int position;
++        int type;
++        int length;
++        boolean failed;
++
++        Reader(byte[] data, int start, int end) {
++            mData = data;
++            position = start;
++            mEnd = end;
++        }
++
++        boolean next() {
++            if (failed || position >= mEnd) return false;
++            long tag = varint();
++            type = (int) (tag & 7);
++            if (failed || tag >>> 3 == 0 || tag >>> 3 > 536870911) return fail();
++            long size =
++                    switch (type) {
++                        case 0 -> {
++                            varint();
++                            yield 0;
++                        }
++                        case 1 -> 8;
++                        case 2 -> varint();
++                        case 5 -> 4;
++                        default -> -1;
++                    };
++            if (failed || size < 0 || size > mEnd - position) return fail();
++            length = (int) size;
++            position += length;
++            return true;
++        }
++
++        private boolean fail() {
++            failed = true;
++            return false;
++        }
++
++        private long varint() {
++            long value = 0;
++            for (int shift = 0; shift < 64; shift += 7) {
++                if (position >= mEnd) break;
++                byte next = mData[position++];
++                value |= (long) (next & 0x7f) << shift;
++                if (next >= 0) return value;
++            }
++            failed = true;
++            return 0;
++        }
++    }
++}
+diff --git a/android/java/org/chromium/chrome/browser/discover/DiscoverHooks.java b/android/java/org/chromium/chrome/browser/discover/DiscoverHooks.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4d5a140a8de4894bd5aaae6f454ebd55166ec8ba
+--- /dev/null
++++ b/android/java/org/chromium/chrome/browser/discover/DiscoverHooks.java
+@@ -0,0 +1,45 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.chrome.browser.discover;
++
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.build.annotations.ServiceImpl;
++import org.chromium.chrome.browser.xsurface.HybridListRenderer;
++import org.chromium.chrome.browser.xsurface.ProcessScope;
++import org.chromium.chrome.browser.xsurface.ProcessScopeDependencyProvider;
++import org.chromium.chrome.browser.xsurface.feed.FeedSurfaceScope;
++import org.chromium.chrome.browser.xsurface.feed.FeedSurfaceScopeDependencyProvider;
++import org.chromium.chrome.browser.xsurface_provider.hooks.XSurfaceHooks;
++
++/**
++ * Supplies the card renderer that Chromium leaves to Google's private code. Chromium itself fetches
++ * the feed; {@link DiscoverListRenderer} only draws what arrives.
++ */
++@NullMarked
++@ServiceImpl(XSurfaceHooks.class)
++public class DiscoverHooks implements XSurfaceHooks {
++    @Override
++    public boolean isEnabled() {
++        return true;
++    }
++
++    @Override
++    public ProcessScope createProcessScope(ProcessScopeDependencyProvider process) {
++        DiscoverImages images = new DiscoverImages(process.getImageFetchClient());
++        return new ProcessScope() {
++            @Override
++            public @Nullable FeedSurfaceScope obtainFeedSurfaceScope(
++                    FeedSurfaceScopeDependencyProvider surface) {
++                return new FeedSurfaceScope() {
++                    @Override
++                    public HybridListRenderer provideListRenderer() {
++                        return new DiscoverListRenderer(surface.getActivityContext(), images);
++                    }
++                };
++            }
++        };
++    }
++}
+diff --git a/android/java/org/chromium/chrome/browser/discover/DiscoverImages.java b/android/java/org/chromium/chrome/browser/discover/DiscoverImages.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..1c2f3102ddb25cae80194c62939d0c9a6a76c946
+--- /dev/null
++++ b/android/java/org/chromium/chrome/browser/discover/DiscoverImages.java
+@@ -0,0 +1,77 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.chrome.browser.discover;
++
++import android.graphics.Bitmap;
++import android.graphics.BitmapFactory;
++import android.util.LruCache;
++import android.widget.ImageView;
++
++import org.chromium.base.task.PostTask;
++import org.chromium.base.task.TaskTraits;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.chrome.browser.xsurface.ImageFetchClient;
++
++/** Loads card pictures through the browser's own network stack. UI thread only. */
++@NullMarked
++final class DiscoverImages {
++    private static final int CACHE_BYTES = 24 * 1024 * 1024;
++
++    private final @Nullable ImageFetchClient mClient;
++    private final LruCache<String, Bitmap> mCache =
++            new LruCache<>(CACHE_BYTES) {
++                @Override
++                protected int sizeOf(String url, Bitmap bitmap) {
++                    return bitmap.getAllocationByteCount();
++                }
++            };
++
++    DiscoverImages(@Nullable ImageFetchClient client) {
++        mClient = client;
++    }
++
++    /** Shows {@code url} in {@code view}, unless the view is given another picture first. */
++    void load(ImageView view, @Nullable String url, int widthPx) {
++        view.setTag(url);
++        Bitmap cached = url == null ? null : mCache.get(url);
++        view.setImageBitmap(cached);
++        if (url == null || cached != null || mClient == null) return;
++        mClient.sendRequest(
++                url,
++                new ImageFetchClient.HttpResponseConsumer() {
++                    @Override
++                    public void requestComplete(ImageFetchClient.HttpResponse response) {
++                        if (response.status() != 200) return;
++                        byte[] body = response.body();
++                        PostTask.postTask(
++                                TaskTraits.USER_VISIBLE,
++                                () -> {
++                                    Bitmap bitmap = decode(body, widthPx);
++                                    if (bitmap == null) return;
++                                    PostTask.postTask(
++                                            TaskTraits.UI_DEFAULT, () -> show(view, url, bitmap));
++                                });
++                    }
++                });
++    }
++
++    private void show(ImageView view, String url, Bitmap bitmap) {
++        mCache.put(url, bitmap);
++        if (url.equals(view.getTag())) view.setImageBitmap(bitmap);
++    }
++
++    private static @Nullable Bitmap decode(byte[] data, int widthPx) {
++        BitmapFactory.Options options = new BitmapFactory.Options();
++        options.inJustDecodeBounds = true;
++        BitmapFactory.decodeByteArray(data, 0, data.length, options);
++        options.inSampleSize = 1;
++        while (widthPx > 0 && options.outWidth / (options.inSampleSize * 2) >= widthPx) {
++            options.inSampleSize *= 2;
++        }
++        options.inJustDecodeBounds = false;
++        return BitmapFactory.decodeByteArray(data, 0, data.length, options);
++    }
++}
+diff --git a/android/java/org/chromium/chrome/browser/discover/DiscoverListRenderer.java b/android/java/org/chromium/chrome/browser/discover/DiscoverListRenderer.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d453508b4b5dceec9873208c6dd20ac8a75b7bd
+--- /dev/null
++++ b/android/java/org/chromium/chrome/browser/discover/DiscoverListRenderer.java
+@@ -0,0 +1,286 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.chrome.browser.discover;
++
++import android.content.Context;
++import android.graphics.Outline;
++import android.text.TextUtils;
++import android.util.Log;
++import android.view.Gravity;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.ViewOutlineProvider;
++import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.TextView;
++
++import androidx.recyclerview.widget.LinearLayoutManager;
++import androidx.recyclerview.widget.RecyclerView;
++
++import org.chromium.base.task.PostTask;
++import org.chromium.base.task.TaskTraits;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.chrome.R;
++import org.chromium.chrome.browser.xsurface.HybridListRenderer;
++import org.chromium.chrome.browser.xsurface.ListContentManager;
++import org.chromium.chrome.browser.xsurface.ListContentManagerObserver;
++import org.chromium.chrome.browser.xsurface.ListLayoutHelper;
++import org.chromium.chrome.browser.xsurface.SurfaceActionsHandler;
++import org.chromium.components.browser_ui.styles.SemanticColorUtils;
++
++import java.io.File;
++import java.io.FileOutputStream;
++import java.io.IOException;
++import java.util.Arrays;
++import java.util.Map;
++
++/** Draws feed cards with ordinary Android views, between the views Chromium supplies itself. */
++@NullMarked
++class DiscoverListRenderer extends RecyclerView.Adapter<RecyclerView.ViewHolder>
++        implements HybridListRenderer, ListContentManagerObserver {
++    /** Set to VERBOSE over adb to save raw cards, for when Google changes their format. */
++    private static final String SAMPLE_TAG = "DiscoverCards";
++
++    private static final int CARD = -1;
++
++    private final Context mContext;
++    private final DiscoverImages mImages;
++    private @Nullable ListContentManager mManager;
++    private @Nullable RecyclerView mView;
++    private @Nullable LinearLayoutManager mLayout;
++
++    DiscoverListRenderer(Context context, DiscoverImages images) {
++        mContext = context;
++        mImages = images;
++    }
++
++    private static final class CardHolder extends RecyclerView.ViewHolder {
++        final ImageView image;
++        final TextView title;
++        final ImageView icon;
++        final TextView source;
++
++        CardHolder(View card, ImageView image, TextView title, ImageView icon, TextView source) {
++            super(card);
++            this.image = image;
++            this.title = title;
++            this.icon = icon;
++            this.source = source;
++        }
++    }
++
++    private int dp(int value) {
++        return Math.round(value * mContext.getResources().getDisplayMetrics().density);
++    }
++
++    private static void round(View view, int radius) {
++        view.setClipToOutline(true);
++        view.setOutlineProvider(
++                new ViewOutlineProvider() {
++                    @Override
++                    public void getOutline(View v, Outline outline) {
++                        outline.setRoundRect(0, 0, v.getWidth(), v.getHeight(), radius);
++                    }
++                });
++    }
++
++    private CardHolder createCard() {
++        LinearLayout card = new LinearLayout(mContext);
++        card.setOrientation(LinearLayout.VERTICAL);
++        card.setPadding(dp(16), dp(12), dp(16), dp(12));
++        card.setLayoutParams(new RecyclerView.LayoutParams(-1, -2));
++        ImageView image = new ImageView(mContext);
++        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
++        image.setBackgroundColor(SemanticColorUtils.getColorSurfaceContainerHigh(mContext));
++        round(image, dp(16));
++        card.addView(image, new LinearLayout.LayoutParams(-1, dp(190)));
++        TextView title = new TextView(mContext);
++        title.setTextAppearance(R.style.TextAppearance_Headline_Primary);
++        title.setMaxLines(3);
++        title.setEllipsize(TextUtils.TruncateAt.END);
++        title.setPadding(0, dp(12), 0, dp(8));
++        card.addView(title);
++        LinearLayout row = new LinearLayout(mContext);
++        row.setGravity(Gravity.CENTER_VERTICAL);
++        ImageView icon = new ImageView(mContext);
++        round(icon, dp(9));
++        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(18), dp(18));
++        iconParams.setMarginEnd(dp(8));
++        row.addView(icon, iconParams);
++        TextView source = new TextView(mContext);
++        source.setTextAppearance(R.style.TextAppearance_TextSmall_Secondary);
++        source.setSingleLine(true);
++        source.setEllipsize(TextUtils.TruncateAt.END);
++        row.addView(source, new LinearLayout.LayoutParams(0, -2, 1));
++        card.addView(row);
++        return new CardHolder(card, image, title, icon, source);
++    }
++
++    private void bindCard(CardHolder holder, int position, ListContentManager manager) {
++        byte[] data = manager.getExternalViewBytes(position);
++        saveSample("card", data);
++        DiscoverCard card = DiscoverCard.parse(data);
++        ViewGroup.LayoutParams params = holder.itemView.getLayoutParams();
++        params.height = card == null ? 0 : -2;
++        holder.itemView.setLayoutParams(params);
++        holder.itemView.setVisibility(card == null ? View.GONE : View.VISIBLE);
++        if (card == null) return;
++        holder.title.setText(card.title);
++        holder.source.setText(card.publisher);
++        holder.image.setVisibility(card.imageUrl == null ? View.GONE : View.VISIBLE);
++        mImages.load(holder.image, card.imageUrl, dp(380));
++        holder.icon.setVisibility(card.iconUrl == null ? View.GONE : View.VISIBLE);
++        mImages.load(holder.icon, card.iconUrl, dp(18));
++        Map<String, Object> values = manager.getContextValues(position);
++        Object actions = values == null ? null : values.get(SurfaceActionsHandler.KEY);
++        holder.itemView.setOnClickListener(
++                view -> {
++                    if (!(actions instanceof SurfaceActionsHandler handler)) return;
++                    handler.openUrl(
++                            SurfaceActionsHandler.OpenMode.SAME_TAB,
++                            card.url,
++                            new SurfaceActionsHandler.OpenUrlOptions() {
++                                @Override
++                                public String getTitle() {
++                                    return card.title;
++                                }
++
++                                @Override
++                                public View actionSourceView() {
++                                    return view;
++                                }
++                            });
++                });
++    }
++
++    private void saveSample(String kind, byte[] data) {
++        if (!Log.isLoggable(SAMPLE_TAG, Log.VERBOSE)) return;
++        PostTask.postTask(
++                TaskTraits.BEST_EFFORT_MAY_BLOCK,
++                () -> {
++                    File folder = mContext.getExternalFilesDir("discover-samples");
++                    if (folder == null) return;
++                    File file = new File(folder, kind + "-" + Arrays.hashCode(data) + ".bin");
++                    try (var out = new FileOutputStream(file)) {
++                        out.write(data);
++                    } catch (IOException e) {
++                        // Samples are only a debugging aid.
++                    }
++                });
++    }
++
++    @Override
++    public int getItemCount() {
++        return mManager == null ? 0 : mManager.getItemCount();
++    }
++
++    @Override
++    public int getItemViewType(int position) {
++        assert mManager != null;
++        return mManager.isNativeView(position) ? mManager.getViewType(position) : CARD;
++    }
++
++    @Override
++    public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
++        assert mManager != null;
++        if (viewType == CARD) return createCard();
++        View view = mManager.getNativeView(viewType, parent);
++        assert view != null;
++        return new RecyclerView.ViewHolder(view) {};
++    }
++
++    @Override
++    public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
++        assert mManager != null;
++        if (holder instanceof CardHolder card) {
++            bindCard(card, position, mManager);
++        } else {
++            mManager.bindNativeView(position, holder.itemView);
++        }
++    }
++
++    @Override
++    public View bind(ListContentManager manager) {
++        mManager = manager;
++        RecyclerView view = new RecyclerView(mContext);
++        LinearLayoutManager layout = new LinearLayoutManager(mContext);
++        view.setAdapter(this);
++        view.setLayoutManager(layout);
++        manager.addObserver(this);
++        notifyItemRangeInserted(0, manager.getItemCount());
++        mView = view;
++        mLayout = layout;
++        return view;
++    }
++
++    @Override
++    public void unbind() {
++        if (mManager == null || mView == null) return;
++        mManager.removeObserver(this);
++        notifyItemRangeRemoved(0, mManager.getItemCount());
++        mView.setAdapter(null);
++        mView.setLayoutManager(null);
++        mManager.destroy();
++        mManager = null;
++    }
++
++    @Override
++    public void update(byte[] data) {
++        saveSample("shared", data);
++    }
++
++    @Override
++    public void onItemRangeInserted(int startIndex, int count) {
++        notifyItemRangeInserted(startIndex, count);
++    }
++
++    @Override
++    public void onItemRangeRemoved(int startIndex, int count) {
++        notifyItemRangeRemoved(startIndex, count);
++    }
++
++    @Override
++    public void onItemRangeChanged(int startIndex, int count) {
++        notifyItemRangeChanged(startIndex, count);
++    }
++
++    @Override
++    public void onItemMoved(int curIndex, int newIndex) {
++        notifyItemMoved(curIndex, newIndex);
++    }
++
++    @Override
++    public RecyclerView.Adapter<?> getAdapter() {
++        return this;
++    }
++
++    @Override
++    public @Nullable ListLayoutHelper getListLayoutHelper() {
++        LinearLayoutManager layout = mLayout;
++        if (layout == null) return null;
++        return new ListLayoutHelper() {
++            @Override
++            public int findFirstVisibleItemPosition() {
++                return layout.findFirstVisibleItemPosition();
++            }
++
++            @Override
++            public int findLastVisibleItemPosition() {
++                return layout.findLastVisibleItemPosition();
++            }
++
++            @Override
++            public void scrollToPositionWithOffset(int position, int offset) {
++                layout.scrollToPositionWithOffset(position, offset);
++            }
++
++            @Override
++            public boolean setColumnCount(int columnCount) {
++                return true;
++            }
++        };
++    }
++}
+diff --git a/browser/brave_profile_prefs.cc b/browser/brave_profile_prefs.cc
+index f02c9c23a9547171f3bd479611c9752948bed728..4e2b73735f6c9be021cca833482424e618783570 100644
+--- a/browser/brave_profile_prefs.cc
++++ b/browser/brave_profile_prefs.cc
+@@ -186,20 +186,7 @@ namespace {
+ 
+ void OverrideDefaultPrefValues(user_prefs::PrefRegistrySyncable* registry) {
+ #if BUILDFLAG(IS_ANDROID)
+-  // Disable NTP suggestions.
+-  // On Android we want to have the enable_feed_v2 parameter enabled so the
+-  // upstream feed prefs are registered (Brave News uses its own
+-  // `brave_news::FetchRssLinks` for RSS discovery), but kEnableSnippets and
+-  // kArticlesListVisible must default to false to avoid a failed assertion
+-  // in BraveNewTabPage.initializeMainView. So override
+-  // feed::prefs::RegisterFeedSharedProfilePrefs for Android only. Related
+-  // Chromium commit: d3500b942cde04737bc13021173b6ffa11aaf1b9.
+-  registry->SetDefaultPrefValue(feed::prefs::kEnableSnippets,
+-                                base::Value(false));
+-  registry->SetDefaultPrefValue(feed::prefs::kArticlesListVisible,
+-                                base::Value(false));
+-  registry->SetDefaultPrefValue(feed::prefs::kEnableSnippetsByDse,
+-                                base::Value(false));
++  // Chromium's feed keeps its own defaults here.
+ #else
+   // Turn on most visited mode on NTP by default.
+   // We can turn customization mode on when we have add-shortcut feature.
+diff --git a/patches/components-feed-feed_feature_list.cc.patch b/patches/components-feed-feed_feature_list.cc.patch
+index 7c001d76dafb205ef04bf942bf34ed8fb4801b12..1c2cfe68cb606a621f2fd75900d034366adb0a53 100644
+--- a/patches/components-feed-feed_feature_list.cc.patch
++++ b/patches/components-feed-feed_feature_list.cc.patch
+@@ -1,41 +1,10 @@
+ diff --git a/components/feed/feed_feature_list.cc b/components/feed/feed_feature_list.cc
+-index f06b59362785fd60bb6e54bfebce330b4fc54528..ae4bf71cce7264d2e867c93784ede89b9d1ce221 100644
++index f06b59362785fd60bb6e54bfebce330b4fc54528..22bf97f3a312f2f067872f6026c0c9560f54cd35 100644
+ --- a/components/feed/feed_feature_list.cc
+ +++ b/components/feed/feed_feature_list.cc
+-@@ -17,7 +17,13 @@ namespace feed {
+- // InterestFeedV2 takes precedence over InterestFeedContentSuggestions.
+- // InterestFeedV2 is cached in ChromeCachedFlags. If the default value here is
+- // changed, please update the cached one's default value in CachedFeatureFlags.
+--BASE_FEATURE(kInterestFeedV2, base::FEATURE_ENABLED_BY_DEFAULT);
+-+BASE_OVERRIDDEN_FEATURE(kInterestFeedV2, 
+-+#if BUILDFLAG(IS_ANDROID)
+-+  base::FEATURE_DISABLED_BY_DEFAULT
+-+#else
+-+  base::FEATURE_ENABLED_BY_DEFAULT
+-+#endif
+-+);
+- 
+- BASE_FEATURE(kDiscoFeedEndpoint, base::FEATURE_ENABLED_BY_DEFAULT);
+- BASE_FEATURE(kXsurfaceMetricsReporting, base::FEATURE_DISABLED_BY_DEFAULT);
+-@@ -44,7 +50,13 @@ BASE_FEATURE(kFeedSignedOutViewDemotion, base::FEATURE_DISABLED_BY_DEFAULT);
+- 
+- BASE_FEATURE(kRefreshFeedOnRestart, base::FEATURE_DISABLED_BY_DEFAULT);
+- 
+--BASE_FEATURE(kFeedContainment, base::FEATURE_ENABLED_BY_DEFAULT);
+-+BASE_OVERRIDDEN_FEATURE(kFeedContainment, 
+-+#if BUILDFLAG(IS_ANDROID)
+-+  base::FEATURE_DISABLED_BY_DEFAULT
+-+#else
+-+  base::FEATURE_ENABLED_BY_DEFAULT
+-+#endif
+-+);
+- 
+- // See b/577835384.
+- BASE_FEATURE(kFeedContainmentClipFirstCard, base::FEATURE_DISABLED_BY_DEFAULT);
+-@@ -56,7 +68,13 @@ BASE_FEATURE(kFeedStreaming, base::FEATURE_DISABLED_BY_DEFAULT);
+- 
++@@ -57,5 +57,11 @@ BASE_FEATURE(kFeedStreaming, base::FEATURE_DISABLED_BY_DEFAULT);
+  BASE_FEATURE(kFeedAudioOverviews, base::FEATURE_DISABLED_BY_DEFAULT);
+- 
++
+ -BASE_FEATURE(kAndroidOpenIncognitoAsWindow, base::FEATURE_ENABLED_BY_DEFAULT);
+ +BASE_OVERRIDDEN_FEATURE(kAndroidOpenIncognitoAsWindow, 
+ +#if BUILDFLAG(IS_ANDROID)
+@@ -44,6 +13,5 @@ index f06b59362785fd60bb6e54bfebce330b4fc54528..ae4bf71cce7264d2e867c93784ede89b
+ +  base::FEATURE_ENABLED_BY_DEFAULT
+ +#endif
+ +);
+- 
++
+  BASE_FEATURE(kWideScreenFeedForFoldables, base::FEATURE_DISABLED_BY_DEFAULT);
+- 
+diff --git a/rewrite/components/feed/feed_feature_list.cc.yaml b/rewrite/components/feed/feed_feature_list.cc.yaml
+index dbaa345b48f5707aeac9dc426bb4539b62169a71..8025379088d5a34ded77cb4ef32ea0293a819167 100644
+--- a/rewrite/components/feed/feed_feature_list.cc.yaml
++++ b/rewrite/components/feed/feed_feature_list.cc.yaml
+@@ -17,30 +17,3 @@ substitutions:
+         #else
+           base::FEATURE_ENABLED_BY_DEFAULT
+         #endif
+-
+-  - description: 'Ship kFeedContainment disabled on Android.'
+-    set_feature_flag_default_state:
+-      feature_name: kFeedContainment
+-      value: |
+-
+-        #if BUILDFLAG(IS_ANDROID)
+-          base::FEATURE_DISABLED_BY_DEFAULT
+-        #else
+-          base::FEATURE_ENABLED_BY_DEFAULT
+-        #endif
+-
+-  - description: |-
+-      Ship kInterestFeedV2 disabled on Android.
+-
+-      InterestFeedV2 is cached in ChromeCachedFlags. If the default value
+-      here is changed, please update the cached one's default value in
+-      CachedFeatureFlags.
+-    set_feature_flag_default_state:
+-      feature_name: kInterestFeedV2
+-      value: |
+-
+-        #if BUILDFLAG(IS_ANDROID)
+-          base::FEATURE_DISABLED_BY_DEFAULT
+-        #else
+-          base::FEATURE_ENABLED_BY_DEFAULT
+-        #endif

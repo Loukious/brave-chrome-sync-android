@@ -1,0 +1,1116 @@
+diff --git a/android/BUILD.gn b/android/BUILD.gn
+index d3b49da189178f3d488a2a30e808b9a54cd3d1ad..4eb1890b358574e48b6a1eba4ff4b389c3527b38 100644
+--- a/android/BUILD.gn
++++ b/android/BUILD.gn
+@@ -532,11 +532,6 @@ android_resources("java_resources") {
+     "java/brave-res/layout/brave_stats_layout.xml",
+     "java/brave-res/layout/brave_stats_notification_permission.xml",
+     "java/brave-res/layout/brave_stats_pager_layout.xml",
+-    "java/brave-res/layout/brave_sync_add_laptop.xml",
+-    "java/brave-res/layout/brave_sync_add_mobile.xml",
+-    "java/brave-res/layout/brave_sync_device.xml",
+-    "java/brave-res/layout/brave_sync_done.xml",
+-    "java/brave-res/layout/brave_sync_layout.xml",
+     "java/brave-res/layout/brave_toolbar.xml",
+     "java/brave-res/layout/brave_top_sites_tooltip_layout.xml",
+     "java/brave-res/layout/brave_trackers_ads_panel.xml",
+diff --git a/android/brave_java_sources.gni b/android/brave_java_sources.gni
+index 79578fd1f57703079a2c151e8ac62377fd66b416..84404eed48b146ab8605b9d3cc506306c10e84c9 100644
+--- a/android/brave_java_sources.gni
++++ b/android/brave_java_sources.gni
+@@ -45,7 +45,6 @@ brave_java_sources = [
+   "../../brave/android/java/org/chromium/chrome/browser/BraveRewardsObserver.java",
+   "../../brave/android/java/org/chromium/chrome/browser/BraveRewardsPolicy.java",
+   "../../brave/android/java/org/chromium/chrome/browser/BraveSwipeRefreshHandler.java",
+-  "../../brave/android/java/org/chromium/chrome/browser/BraveSyncWorker.java",
+   "../../brave/android/java/org/chromium/chrome/browser/BraveWalletProvider.java",
+   "../../brave/android/java/org/chromium/chrome/browser/DormantUsersEngagementDialogFragment.java",
+   "../../brave/android/java/org/chromium/chrome/browser/InternetConnection.java",
+@@ -237,7 +236,6 @@ brave_java_sources = [
+   "../../brave/android/java/org/chromium/chrome/browser/homepage/settings/BraveRadioButtonGroupHomepagePreference.java",
+   "../../brave/android/java/org/chromium/chrome/browser/homepage/settings/BraveRadioButtonGroupHomepagePreferenceDummySuper.java",
+   "../../brave/android/java/org/chromium/chrome/browser/infobar/BraveInfoBarIdentifier.java",
+-  "../../brave/android/java/org/chromium/chrome/browser/informers/BraveSyncAccountDeletedInformer.java",
+   "../../brave/android/java/org/chromium/chrome/browser/language/settings/BraveLanguageSettings.java",
+   "../../brave/android/java/org/chromium/chrome/browser/local_database/BraveStatsTable.java",
+   "../../brave/android/java/org/chromium/chrome/browser/local_database/DatabaseHelper.java",
+@@ -376,8 +374,6 @@ brave_java_sources = [
+   "../../brave/android/java/org/chromium/chrome/browser/settings/BraveShredPreference.java",
+   "../../brave/android/java/org/chromium/chrome/browser/settings/BraveShredPreferencesFragment.java",
+   "../../brave/android/java/org/chromium/chrome/browser/settings/BraveStatsPreferences.java",
+-  "../../brave/android/java/org/chromium/chrome/browser/settings/BraveSyncCodeCountdownFragment.java",
+-  "../../brave/android/java/org/chromium/chrome/browser/settings/BraveSyncScreensPreference.java",
+   "../../brave/android/java/org/chromium/chrome/browser/settings/BraveTabsAndTabGroupsSettings.java",
+   "../../brave/android/java/org/chromium/chrome/browser/settings/BraveTextButtonPreference.java",
+   "../../brave/android/java/org/chromium/chrome/browser/settings/BraveTintedIconSwitchPreference.java",
+@@ -420,8 +416,6 @@ brave_java_sources = [
+   "../../brave/android/java/org/chromium/chrome/browser/suggestions/tile/BraveMostVisitedTilesMediator.java",
+   "../../brave/android/java/org/chromium/chrome/browser/suggestions/tile/BraveTileInteractionDelegateImpl.java",
+   "../../brave/android/java/org/chromium/chrome/browser/suggestions/tile/BraveTileView.java",
+-  "../../brave/android/java/org/chromium/chrome/browser/sync/BraveSyncDevices.java",
+-  "../../brave/android/java/org/chromium/chrome/browser/sync/settings/BraveManageSyncSettings.java",
+   "../../brave/android/java/org/chromium/chrome/browser/sync/settings/BravePasswordAccessReauthenticationHelper.java",
+   "../../brave/android/java/org/chromium/chrome/browser/tabbed_mode/BraveCustomizeMenuItems.java",
+   "../../brave/android/java/org/chromium/chrome/browser/tabbed_mode/BraveTabbedAdaptiveToolbarBehavior.java",
+diff --git a/android/java/brave-res/xml/brave_main_preferences.xml b/android/java/brave-res/xml/brave_main_preferences.xml
+index e3599aed03251942b5412520891491669d1093e9..a730f33455d2ca0d947cc1dad24090e0ca55cd58 100644
+--- a/android/java/brave-res/xml/brave_main_preferences.xml
++++ b/android/java/brave-res/xml/brave_main_preferences.xml
+@@ -126,12 +126,6 @@
+         android:order="18"
+         android:icon="@drawable/ic_window_tab_new"
+         android:title="@string/prefs_new_tab_page"/>
+-    <org.chromium.components.browser_ui.settings.ChromeBasePreference
+-        android:fragment="org.chromium.chrome.browser.settings.BraveSyncScreensPreference"
+-        android:key="brave_sync_layout"
+-        android:order="22"
+-        android:icon="@drawable/ic_product_sync"
+-        android:title="@string/sync_category_title"/>
+     <Preference
+         android:fragment="org.chromium.chrome.browser.language.settings.BraveLanguageSettings"
+         android:key="brave_languages"
+diff --git a/android/java/org/chromium/chrome/browser/app/BraveActivity.java b/android/java/org/chromium/chrome/browser/app/BraveActivity.java
+index 06cdedf2199ff993aff1c81870f40e3f312b603d..acf4a8ea45c2fda834ff60bc4741324c4634da15 100644
+--- a/android/java/org/chromium/chrome/browser/app/BraveActivity.java
++++ b/android/java/org/chromium/chrome/browser/app/BraveActivity.java
+@@ -105,7 +105,6 @@ import org.chromium.chrome.browser.BraveHelper;
+ import org.chromium.chrome.browser.BraveIntentHandler;
+ import org.chromium.chrome.browser.BraveRelaunchUtils;
+ import org.chromium.chrome.browser.BraveRewardsHelper;
+-import org.chromium.chrome.browser.BraveSyncWorker;
+ import org.chromium.chrome.browser.ChromeTabbedActivity;
+ import org.chromium.chrome.browser.DormantUsersEngagementDialogFragment;
+ import org.chromium.chrome.browser.IntentHandler;
+@@ -152,7 +151,6 @@ import org.chromium.chrome.browser.flags.ChromeSwitches;
+ import org.chromium.chrome.browser.fullscreen.BrowserControlsManager;
+ import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthController;
+ import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthManager;
+-import org.chromium.chrome.browser.informers.BraveSyncAccountDeletedInformer;
+ import org.chromium.chrome.browser.layouts.LayoutType;
+ import org.chromium.chrome.browser.lifetime.ApplicationLifetime;
+ import org.chromium.chrome.browser.media.BraveYouTubePictureInPictureController;
+@@ -1377,13 +1375,6 @@ public abstract class BraveActivity extends ChromeActivity
+         BraveSetDefaultBrowserUtils.checkForBraveSetDefaultBrowser(
+                 appOpenCount, BraveActivity.this);
+ 
+-        Context app = ContextUtils.getApplicationContext();
+-        if (null != app
+-                && BraveReflectionUtil.equalTypes(this.getClass(), ChromeTabbedActivity.class)) {
+-            // Trigger BraveSyncWorker CTOR to make migration from sync v1 if sync is enabled
+-            BraveSyncWorker.get();
+-        }
+-
+         initMiscAndroidMetrics();
+         checkForNotificationData();
+         mDayZeroVariant = getDayZeroVariant();
+@@ -1431,8 +1422,6 @@ public abstract class BraveActivity extends ChromeActivity
+         //     OnboardingPrefManager.getInstance().setOnboardingShownForSkip(true);
+         // }
+ 
+-        BraveSyncAccountDeletedInformer.show();
+-
+         if (!OnboardingPrefManager.getInstance().isOneTimeNotificationStarted() && isFirstInstall) {
+             RetentionNotificationUtil.scheduleNotification(this, RetentionNotificationUtil.HOUR_3);
+             RetentionNotificationUtil.scheduleNotification(this, RetentionNotificationUtil.HOUR_24);
+diff --git a/android/java/org/chromium/chrome/browser/settings/BraveMainPreferencesBase.java b/android/java/org/chromium/chrome/browser/settings/BraveMainPreferencesBase.java
+index 5f97fcf44164417202e408d3e0a4c3a7d9507747..f270a751ea4daef87ed249f6d3f988539926d93b 100644
+--- a/android/java/org/chromium/chrome/browser/settings/BraveMainPreferencesBase.java
++++ b/android/java/org/chromium/chrome/browser/settings/BraveMainPreferencesBase.java
+@@ -102,7 +102,6 @@ public abstract class BraveMainPreferencesBase extends BravePreferenceFragment
+     private static final String PREF_BRAVE_SEARCH_ENGINES = "brave_search_engines";
+     @VisibleForTesting static final String PREF_BRAVE_NEWS_V2 = "brave_news_v2";
+     private static final String PREF_BRAVE_PLAYLIST = "brave_playlist";
+-    private static final String PREF_SYNC = "brave_sync_layout";
+     private static final String PREF_NOTIFICATIONS = "notifications";
+     private static final String PREF_TABS = "tabs";
+     private static final String PREF_MEDIA = "media";
+@@ -264,13 +263,10 @@ public abstract class BraveMainPreferencesBase extends BravePreferenceFragment
+ 
+     private void organiseBravePreferences() {
+         // Below prefs are removed from main settings.
+-        removePreferenceIfPresent(MainSettings.PREF_SIGN_IN);
+         removePreferenceIfPresent(MainSettings.PREF_SEARCH_ENGINE);
+         removePreferenceIfPresent(MainSettings.PREF_DOWNLOADS);
+         removePreferenceIfPresent(PREF_SAFETY_CHECK);
+         removePreferenceIfPresent(MainSettings.PREF_SAFETY_HUB);
+-        removePreferenceIfPresent(MainSettings.PREF_ACCOUNT_AND_GOOGLE_SERVICES_SECTION);
+-        removePreferenceIfPresent(MainSettings.PREF_GOOGLE_SERVICES);
+         removePreferenceIfPresent(PREF_LANGUAGES);
+         removePreferenceIfPresent(PREF_BASICS_SECTION);
+         // removePreferenceIfPresent(MainSettings.PREF_HOMEPAGE);
+@@ -349,6 +345,14 @@ public abstract class BraveMainPreferencesBase extends BravePreferenceFragment
+             }
+         }
+ 
++        setPreferenceOrder(MainSettings.PREF_ACCOUNT_AND_GOOGLE_SERVICES_SECTION, ++firstSectionOrder);
++        // MainSettings owns visibility and observer updates (including devices without GMS).
++        Preference signIn = findPreference(MainSettings.PREF_SIGN_IN);
++        if (signIn != null) {
++            signIn.setOrder(++firstSectionOrder);
++        }
++        setPreferenceOrder(MainSettings.PREF_GOOGLE_SERVICES, ++firstSectionOrder);
++
+         int braveAccountSectionOrder = firstSectionOrder;
+         if (mAccountController != null) {
+             setPreferenceOrder(
+@@ -400,7 +404,6 @@ public abstract class BraveMainPreferencesBase extends BravePreferenceFragment
+             removePreferenceIfPresent(PREF_HOME_SCREEN_WIDGET);
+         }
+ 
+-        setPreferenceOrder(PREF_SYNC, ++generalOrder);
+         setPreferenceOrder(PREF_BRAVE_STATS, ++generalOrder);
+         // if notification is not available (eg. for emulators)
+         if (findPreference(PREF_NOTIFICATIONS) != null) {
+@@ -954,7 +957,6 @@ public abstract class BraveMainPreferencesBase extends BravePreferenceFragment
+                 PREF_BRAVE_SEARCH_ENGINES,
+                 MainSettings.PREF_HOMEPAGE,
+                 PREF_HOME_SCREEN_WIDGET,
+-                PREF_SYNC,
+                 PREF_BRAVE_STATS,
+                 PREF_NOTIFICATIONS,
+                 PREF_CONTENT_SETTINGS,
+@@ -1031,14 +1033,10 @@ public abstract class BraveMainPreferencesBase extends BravePreferenceFragment
+                     // is replaced by BraveLanguageSettings.SEARCH_INDEX_DATA_PROVIDER in the
+                     // registry.
+                     indexData.removeEntry(getUniqueId("languages"));
+-                    indexData.removeEntry(getUniqueId(MainSettings.PREF_SIGN_IN));
+                     indexData.removeEntry(getUniqueId(MainSettings.PREF_SEARCH_ENGINE));
+                     indexData.removeEntry(getUniqueId(MainSettings.PREF_DOWNLOADS));
+                     indexData.removeEntry(getUniqueId(MainSettings.PREF_SAFETY_HUB));
+                     indexData.removeEntry(getUniqueId(MainSettings.PREF_SETTINGS_PROMO_CARD));
+-                    indexData.removeEntry(
+-                            getUniqueId(MainSettings.PREF_ACCOUNT_AND_GOOGLE_SERVICES_SECTION));
+-                    indexData.removeEntry(getUniqueId(MainSettings.PREF_GOOGLE_SERVICES));
+                     indexData.removeEntry(getUniqueId(MainSettings.PREF_PRIVACY));
+                     indexData.removeEntry(getUniqueId(MainSettings.PREF_APPEARANCE));
+                     indexData.removeEntry(getUniqueId(MainSettings.PREF_ADDRESS_BAR));
+diff --git a/android/java/proguard.flags b/android/java/proguard.flags
+index d01add4bf991b21ca5eed1df85fbaeb7f3ea2445..89589ba245f2f7b6d9d6ba20f4ccbd6645125262 100644
+--- a/android/java/proguard.flags
++++ b/android/java/proguard.flags
+@@ -4,8 +4,6 @@
+ 
+ -keep class com.google.android.material.behavior.HideBottomViewOnScrollBehavior { *; }
+ 
+--keep class org.chromium.chrome.browser.BraveSyncWorker { *; }
+-
+ # Add methods for invocation below
+ -keep class org.chromium.chrome.browser.ChromeTabbedActivity {
+     *** mLayoutManager;
+diff --git a/build/android/BUILD.gn b/build/android/BUILD.gn
+index 30e9656768e71eda4727dd827f46c20197aaa5c5..5f5e2200601e3bbb06380085d2579feb68c105cf 100644
+--- a/build/android/BUILD.gn
++++ b/build/android/BUILD.gn
+@@ -223,7 +223,6 @@ generate_jni("jni_headers") {
+   sources = [
+     "//brave/android/java/org/chromium/chrome/browser/brave_leo/BraveLeoSettingsLauncherHelper.java",
+     "//brave/android/java/org/chromium/chrome/browser/day_zero/DayZeroHelper.java",
+-    "//brave/android/java/org/chromium/chrome/browser/informers/BraveSyncAccountDeletedInformer.java",
+     "//brave/android/java/org/chromium/chrome/browser/notifications/channels/BraveSiteChannelsManagerBridge.java",
+     "//brave/android/java/org/chromium/chrome/browser/preferences/BravePrefServiceBridge.java",
+     "//brave/android/java/org/chromium/chrome/browser/util/TabUtils.java",
+@@ -235,7 +234,6 @@ generate_jni("jni_headers") {
+ 
+   public_deps = [
+     "//brave/android/java/org/chromium/chrome/browser/search_engines:jni_headers",
+-    "//brave/browser/signin/services/android:jni_headers",
+     "//chrome/android:chrome_jni_headers",
+   ]
+ }
+diff --git a/build/android/bytecode/java/org/brave/bytecode/BraveClassAdapter.java b/build/android/bytecode/java/org/brave/bytecode/BraveClassAdapter.java
+index c34d9fe07a5bc388b7660a9045aebc15baee6b8d..984993c1b98352cbab766cc2b00a1d9da1026b1b 100644
+--- a/build/android/bytecode/java/org/brave/bytecode/BraveClassAdapter.java
++++ b/build/android/bytecode/java/org/brave/bytecode/BraveClassAdapter.java
+@@ -81,7 +81,6 @@ public class BraveClassAdapter {
+         chain = new BraveLocationBarMediatorClassAdapter(chain);
+         chain = new BraveLogoMediatorClassAdapter(chain);
+         chain = new BraveMainPreferenceBaseClassAdapter(chain);
+-        chain = new BraveManageAccountDevicesLinkViewClassAdapter(chain);
+         chain = new BraveMediaNotificationControllerDelegateAdapter(chain);
+         chain = new BraveMediaSessionHelperClassAdapter(chain);
+         chain = new BraveMediaSessionTabHelperClassAdapter(chain);
+@@ -102,7 +101,6 @@ public class BraveClassAdapter {
+         chain = new BraveNotificationManagerProxyImplClassAdapter(chain);
+         chain = new BraveNotificationPermissionRationaleDialogControllerClassAdapter(chain);
+         chain = new BraveNotificationPlatformBridgeClassAdapter(chain);
+-        chain = new BraveNullAccountManagerDelegateAdapter(chain);
+         chain = new BraveOmniboxViewHolderFactoryClassAdapter(chain);
+         chain = new BravePartialCustomTabBottomSheetStrategyClassAdapter(chain);
+         chain = new BravePasswordManagerHelperClassAdapter(chain);
+diff --git a/build/android/config.gni b/build/android/config.gni
+index c1d7b04511192e386a3561d5cb8831309cdf82d0..d7d0b664002b9ec15059836bc3b0e35e2bb70fcd 100644
+--- a/build/android/config.gni
++++ b/build/android/config.gni
+@@ -52,7 +52,6 @@ brave_chrome_java_deps = [
+   "//brave/browser/password_entry_edit:public_java",
+   "//brave/browser/quick_search_engines/android:java",
+   "//brave/browser/safe_browsing/android/java/src/org/chromium/chrome/browser/safe_browsing/settings:java",
+-  "//brave/browser/signin/services/android:java",
+   "//brave/browser/skus/android:java",
+   "//brave/browser/tab_group_sync:java",
+   "//brave/browser/ui/android/bottombar:java",
+@@ -169,7 +168,6 @@ brave_jni_headers_sources = [
+   "//brave/android/java/org/chromium/chrome/browser/BraveLocalState.java",
+   "//brave/android/java/org/chromium/chrome/browser/BraveRelaunchUtils.java",
+   "//brave/android/java/org/chromium/chrome/browser/BraveRewardsNativeWorker.java",
+-  "//brave/android/java/org/chromium/chrome/browser/BraveSyncWorker.java",
+   "//brave/android/java/org/chromium/chrome/browser/app/BraveActivity.java",
+   "//brave/android/java/org/chromium/chrome/browser/bookmarks/BraveBookmarkBridge.java",
+   "//brave/android/java/org/chromium/chrome/browser/brave_leo/BraveLeoMojomHelper.java",
+@@ -185,7 +183,6 @@ brave_jni_headers_sources = [
+   "//brave/android/java/org/chromium/chrome/browser/preferences/website/BraveShieldsContentSettings.java",
+   "//brave/android/java/org/chromium/chrome/browser/referrer/BraveReferrer.java",
+   "//brave/android/java/org/chromium/chrome/browser/shields/FilterListServiceFactory.java",
+-  "//brave/android/java/org/chromium/chrome/browser/sync/BraveSyncDevices.java",
+   "//brave/android/java/org/chromium/chrome/browser/vpn/BraveVpnNativeWorker.java",
+   "//brave/android/java/org/chromium/chrome/browser/vpn/BraveVpnServiceFactoryAndroid.java",
+   "//brave/android/java/org/chromium/chrome/browser/webcompat_reporter/WebcompatReporterServiceFactory.java",
+diff --git a/components/signin/internal/identity_manager/sources.gni b/components/signin/internal/identity_manager/sources.gni
+index 95e282a4d4de2c123d75c31c864ca01dfffb2ce5..97762130e09ec44b6d7e742ce90eca47bd87aab7 100644
+--- a/components/signin/internal/identity_manager/sources.gni
++++ b/components/signin/internal/identity_manager/sources.gni
+@@ -5,10 +5,18 @@
+ 
+ import("//components/signin/features.gni")
+ 
+-brave_components_signin_internal_identity_manager_sources = [
+-  "//brave/components/signin/internal/identity_manager/brave_primary_account_mutator_impl.cc",
+-  "//brave/components/signin/internal/identity_manager/brave_primary_account_mutator_impl.h",
+-]
++if (is_android) {
++  # Chromium's native capability fetcher uses the Android token service.
++  brave_components_signin_internal_identity_manager_sources = [
++    "//components/signin/internal/identity_manager/account_capabilities_fetcher_gaia.cc",
++    "//components/signin/internal/identity_manager/account_capabilities_fetcher_gaia.h",
++  ]
++} else {
++  brave_components_signin_internal_identity_manager_sources = [
++    "//brave/components/signin/internal/identity_manager/brave_primary_account_mutator_impl.cc",
++    "//brave/components/signin/internal/identity_manager/brave_primary_account_mutator_impl.h",
++  ]
++}
+ 
+ # These upstream sources are only included if dice support is enabled
+ if (enable_dice_support) {
+diff --git a/components/signin/public/android/java/src/org/chromium/components/signin/AndroidAccountManagerDelegate.java b/components/signin/public/android/java/src/org/chromium/components/signin/AndroidAccountManagerDelegate.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..2d8359243d2cbe18fbc51acbe96b40f8c2b2ecf3
+--- /dev/null
++++ b/components/signin/public/android/java/src/org/chromium/components/signin/AndroidAccountManagerDelegate.java
+@@ -0,0 +1,278 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.components.signin;
++
++import android.accounts.Account;
++import android.accounts.AccountManager;
++import android.accounts.AccountManagerFuture;
++import android.accounts.AuthenticatorException;
++import android.accounts.OperationCanceledException;
++import android.app.Activity;
++import android.content.ActivityNotFoundException;
++import android.content.Intent;
++import android.os.Bundle;
++
++import com.google.android.gms.auth.GoogleAuthException;
++import com.google.android.gms.auth.GoogleAuthUtil;
++import com.google.android.gms.auth.UserRecoverableAuthException;
++
++import org.chromium.base.ApplicationState;
++import org.chromium.base.ApplicationStatus;
++import org.chromium.base.Callback;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.build.annotations.ServiceImpl;
++import org.chromium.chrome.browser.profiles.Profile;
++import org.chromium.google_apis.gaia.GaiaId;
++import org.chromium.ui.base.IntentRequestTracker;
++
++import java.io.IOException;
++import java.util.HashMap;
++import java.util.LinkedHashMap;
++import java.util.Map;
++
++/** Uses the phone's Google accounts and tokens that Play services issues to this app. */
++@NullMarked
++@ServiceImpl(AccountManagerDelegate.class)
++@SuppressWarnings("deprecation") // Chromium's Android delegate uses the legacy GMS scope format.
++public final class AndroidAccountManagerDelegate extends BaseAccountManagerDelegate {
++    private final AccountManager mManager = AccountManager.get(mContext);
++
++    // Main-thread only.
++    private final Map<GaiaId, Map<String, Intent>> mResolutions = new HashMap<>();
++    private boolean mChooserPending;
++    private boolean mRefreshOnResume;
++
++    @Override
++    public void attachAccountsChangeObserver(AccountsChangeObserver observer) {
++        super.attachAccountsChangeObserver(observer);
++        try {
++            mManager.addOnAccountsUpdatedListener(
++                    accounts -> observer.onAccountsChanged(),
++                    mMain,
++                    false,
++                    new String[] {AccountUtils.GOOGLE_ACCOUNT_TYPE});
++        } catch (SecurityException e) {
++            mRefreshOnResume = true;
++        }
++        // A chooser can grant visibility to an existing account without adding a
++        // new account to the device. Some authenticators send no update for this.
++        ApplicationStatus.registerApplicationStateListener(
++                state -> {
++                    if (state == ApplicationState.HAS_RUNNING_ACTIVITIES
++                            && (mChooserPending || mRefreshOnResume)) {
++                        mChooserPending = false;
++                        observer.onAccountsChanged();
++                    }
++                });
++    }
++
++    @Override
++    public void onProfileDestroyed(Profile profile) {
++        super.onProfileDestroyed(profile);
++        mResolutions.clear();
++    }
++
++    @Override
++    protected void onSignedOut(@Nullable GaiaId id) {
++        mResolutions.clear();
++    }
++
++    @Override
++    protected void onAccountRemoved(GaiaId id) {
++        mResolutions.remove(id);
++    }
++
++    @Override
++    public synchronized Account[] getAccountsSynchronous() throws AccountManagerDelegateException {
++        try {
++            Account[] accounts = mManager.getAccountsByType(AccountUtils.GOOGLE_ACCOUNT_TYPE);
++            Map<String, GaiaId> ids = new HashMap<>();
++            for (Account account : accounts) {
++                String id = GoogleAuthUtil.getAccountId(mContext, account.name);
++                if (id == null || id.isEmpty()) {
++                    throw new AccountManagerDelegateException("Account ID unavailable");
++                }
++                ids.put(account.name, new GaiaId(id));
++            }
++            // Publish only complete snapshots. Failure here uses the facade's bounded
++            // retry/last-good-list path, not its tight retry loop on a missing Gaia ID.
++            publish(ids);
++            mMain.post(() -> mResolutions.keySet().retainAll(ids.values()));
++            return accounts;
++        } catch (GoogleAuthException | IOException | SecurityException | IllegalArgumentException e) {
++            throw new AccountManagerDelegateException("Cannot read Android Google accounts");
++        }
++    }
++
++    @Override
++    protected AccessTokenData requestToken(Account account, GaiaId id, String scopes)
++            throws AuthException {
++        int session = mSession;
++        String scope = SCOPE_PREFIX + scopes;
++        try {
++            String token = GoogleAuthUtil.getToken(mContext, account, scope);
++            if (token == null || token.isEmpty()) throw rejected(new IllegalStateException());
++            mMain.post(
++                    () -> {
++                        if (session != mSession) return;
++                        Map<String, Intent> pending = mResolutions.get(id);
++                        if (pending != null) pending.remove(scope);
++                    });
++            return new AccessTokenData(token);
++        } catch (UserRecoverableAuthException e) {
++            // Only launch Play's consent UI on an explicit Chromium repair request.
++            // Background token fetches must never pop an Activity or retain a token.
++            Intent resolution = e.getIntent();
++            if (resolution != null) {
++                mMain.post(
++                        () -> {
++                            if (!isCurrent(account, id, session)) return;
++                            mResolutions.computeIfAbsent(id, ignored -> new LinkedHashMap<>())
++                                    .put(scope, resolution);
++                        });
++            }
++            throw rejected(new SecurityException());
++        } catch (IOException e) {
++            throw new AuthException(AuthException.TRANSIENT, new IOException());
++        } catch (GoogleAuthException | SecurityException | IllegalArgumentException e) {
++            throw rejected(new SecurityException());
++        }
++    }
++
++    @Override
++    public void invalidateAccessToken(String authToken) throws AuthException {
++        try {
++            GoogleAuthUtil.clearToken(mContext, authToken);
++        } catch (IOException e) {
++            throw new AuthException(AuthException.TRANSIENT, new IOException());
++        } catch (GoogleAuthException | SecurityException | IllegalArgumentException e) {
++            throw rejected(new SecurityException());
++        }
++    }
++
++    @Override
++    public void createAddAccountIntent(
++            @Nullable String prefilledEmail, Callback<@Nullable Intent> callback) {
++        mMain.post(
++                () -> {
++                    // Android 8+ may hide existing accounts from a new package. The system
++                    // chooser grants visibility to the selected account or adds a new one.
++                    Bundle options = new Bundle();
++                    if (prefilledEmail != null && !prefilledEmail.isEmpty()) {
++                        options.putString(AccountManager.KEY_ACCOUNT_NAME, prefilledEmail);
++                    }
++                    Intent chooser;
++                    try {
++                        chooser =
++                                AccountManager.newChooseAccountIntent(
++                                        null, null, new String[] {AccountUtils.GOOGLE_ACCOUNT_TYPE},
++                                        null, null, null, options);
++                    } catch (SecurityException | IllegalArgumentException e) {
++                        callback.onResult(null);
++                        return;
++                    }
++                    mChooserPending = true;
++                    callback.onResult(chooser);
++                });
++    }
++
++    private static @Nullable Bundle result(AccountManagerFuture<Bundle> future) {
++        try {
++            return future.getResult();
++        } catch (OperationCanceledException | AuthenticatorException | IOException
++                | SecurityException e) {
++            return null;
++        }
++    }
++
++    private static boolean matches(Account account, Bundle data) {
++        String name = data.getString(AccountManager.KEY_ACCOUNT_NAME);
++        String type = data.getString(AccountManager.KEY_ACCOUNT_TYPE);
++        return !data.containsKey(AccountManager.KEY_ERROR_CODE)
++                && (name == null || account.name.equals(name))
++                && (type == null || account.type.equals(type));
++    }
++
++    @Override
++    public void updateCredentials(
++            Account account, Activity activity, @Nullable Callback<Boolean> callback) {
++        GaiaId id = visibleId(account);
++        int session = mSession;
++        mMain.post(
++                () -> {
++                    if (id == null || !isCurrent(account, id, session) || activity.isFinishing()
++                            || activity.isDestroyed()) {
++                        if (callback != null) callback.onResult(false);
++                        return;
++                    }
++                    Callback<Boolean> finish =
++                            success -> {
++                                if (callback != null) {
++                                    callback.onResult(success && isCurrent(account, id, session));
++                                }
++                            };
++                    try {
++                        Map<String, Intent> pending = mResolutions.get(id);
++                        if (pending != null && !pending.isEmpty()) {
++                            var entry = pending.entrySet().iterator().next();
++                            IntentRequestTracker tracker = trackerFor(activity);
++                            if (tracker == null || tracker.showCancelableIntent(
++                                            entry.getValue(),
++                                            (code, data) -> {
++                                                boolean accepted = code == Activity.RESULT_OK;
++                                                if (accepted) pending.remove(entry.getKey(), entry.getValue());
++                                                finish.onResult(accepted);
++                                            },
++                                            null) < 0) {
++                                finish.onResult(false);
++                            }
++                            return;
++                        }
++                        mManager.updateCredentials(
++                                account, null, null, activity,
++                                future -> {
++                                    Bundle data = result(future);
++                                    finish.onResult(data != null && matches(account, data)
++                                            && !data.containsKey(AccountManager.KEY_INTENT)
++                                            && data.getBoolean(AccountManager.KEY_BOOLEAN_RESULT,
++                                                    data.getString(AccountManager.KEY_ACCOUNT_NAME)
++                                                            != null));
++                                },
++                                mMain);
++                    } catch (ActivityNotFoundException | SecurityException | IllegalArgumentException e) {
++                        finish.onResult(false);
++                    }
++                });
++    }
++
++    @Override
++    public void confirmCredentials(
++            Account account, @Nullable Activity activity, Callback<@Nullable Bundle> callback) {
++        GaiaId id = visibleId(account);
++        int session = mSession;
++        mMain.post(
++                () -> {
++                    if (!isCurrent(account, id, session)
++                            || (activity != null && (activity.isFinishing() || activity.isDestroyed()))) {
++                        callback.onResult(null);
++                        return;
++                    }
++                    try {
++                        mManager.confirmCredentials(
++                                account, null, activity,
++                                future -> {
++                                    Bundle data = result(future);
++                                    callback.onResult(data != null && matches(account, data)
++                                                    && isCurrent(account, id, session)
++                                            ? data : null);
++                                },
++                                mMain);
++                    } catch (ActivityNotFoundException | SecurityException | IllegalArgumentException e) {
++                        callback.onResult(null);
++                    }
++                });
++    }
++}
+diff --git a/components/signin/public/android/java/src/org/chromium/components/signin/BaseAccountManagerDelegate.java b/components/signin/public/android/java/src/org/chromium/components/signin/BaseAccountManagerDelegate.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..808732f6ce5297ef0447bae8a61d0656531198f5
+--- /dev/null
++++ b/components/signin/public/android/java/src/org/chromium/components/signin/BaseAccountManagerDelegate.java
+@@ -0,0 +1,301 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.components.signin;
++
++import android.accounts.Account;
++import android.app.Activity;
++import android.content.Context;
++import android.os.Handler;
++import android.os.Looper;
++
++import androidx.annotation.WorkerThread;
++
++import org.chromium.base.ContextUtils;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.chrome.browser.init.AsyncInitializationActivity;
++import org.chromium.chrome.browser.profiles.Profile;
++import org.chromium.chrome.browser.profiles.ProfileManager;
++import org.chromium.chrome.browser.settings.SettingsActivity;
++import org.chromium.chrome.browser.signin.services.IdentityServicesProvider;
++import org.chromium.components.signin.base.AccountCapabilities;
++import org.chromium.components.signin.base.AccountInfo;
++import org.chromium.components.signin.base.CoreAccountInfo;
++import org.chromium.components.signin.identitymanager.IdentityManager;
++import org.chromium.components.signin.identitymanager.PrimaryAccountChangeEvent;
++import org.chromium.google_apis.gaia.CoreAccountId;
++import org.chromium.google_apis.gaia.GaiaId;
++import org.chromium.ui.base.IntentRequestTracker;
++
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.List;
++import java.util.Map;
++
++/**
++ * Parts of Chromium's process-wide account backend that do not depend on where credentials live:
++ * published account IDs, sign-in sessions and account capabilities.
++ */
++@NullMarked
++abstract class BaseAccountManagerDelegate
++        implements AccountManagerDelegate, ProfileManager.Observer, IdentityManager.Observer {
++    protected static final String SCOPE_PREFIX = "oauth2:";
++
++    protected final Context mContext = ContextUtils.getApplicationContext();
++    protected final Handler mMain = new Handler(Looper.getMainLooper());
++    // Changes on sign-out, so results of requests started earlier are discarded.
++    protected volatile int mSession;
++    private volatile Map<String, GaiaId> mIds = Map.of();
++    private volatile Map<GaiaId, AccountCapabilities> mCapabilities = Map.of();
++
++    // Main-thread only.
++    private @Nullable Profile mProfile;
++    private @Nullable IdentityManager mIdentityManager;
++    private @Nullable AccountsChangeObserver mObserver;
++    private @Nullable GaiaId mPrimary;
++
++    /** Returns a token for an account and session that were current when the request began. */
++    @WorkerThread
++    protected abstract AccessTokenData requestToken(Account account, GaiaId id, String scopes)
++            throws AuthException;
++
++    /** Called when the primary account is cleared. {@code id} is null if it was not known. */
++    protected void onSignedOut(@Nullable GaiaId id) {}
++
++    /** Called when an account no longer has a token in this session. */
++    protected void onAccountRemoved(GaiaId id) {}
++
++    @Override
++    public void attachAccountsChangeObserver(AccountsChangeObserver observer) {
++        // The facade owns this listener for the lifetime of the process and does its own
++        // initial read. Never keep an Activity here.
++        mObserver = observer;
++        // Defer until the caller has finished constructing the account facade.
++        mMain.post(
++                () -> {
++                    ProfileManager.addObserver(this);
++                    if (ProfileManager.isInitialized()) {
++                        for (Profile profile : ProfileManager.getLoadedProfiles()) {
++                            onProfileAdded(profile);
++                        }
++                    }
++                });
++    }
++
++    protected final void notifyAccountsChanged() {
++        mMain.post(
++                () -> {
++                    if (mObserver != null) mObserver.onAccountsChanged();
++                });
++    }
++
++    protected final @Nullable GaiaId primaryId() {
++        if (mIdentityManager == null) return null;
++        AccountInfo info = mIdentityManager.getPrimaryAccountInfo();
++        return info == null ? null : info.getGaiaId();
++    }
++
++    @Override
++    public void onProfileAdded(Profile profile) {
++        if (mProfile != null || profile.shutdownStarted() || profile.isOffTheRecord()
++                || !profile.isInitialProfile()) {
++            return;
++        }
++        IdentityManager manager = IdentityServicesProvider.get().getIdentityManager(profile);
++        if (manager == null) return;
++        mProfile = profile;
++        mIdentityManager = manager;
++        manager.addObserver(this);
++        mPrimary = primaryId();
++        refreshCapabilities();
++    }
++
++    @Override
++    public void onProfileDestroyed(Profile profile) {
++        if (profile != mProfile) return;
++        if (mIdentityManager != null) mIdentityManager.removeObserver(this);
++        mIdentityManager = null;
++        mProfile = null;
++        mPrimary = null;
++        mCapabilities = Map.of();
++        mSession++;
++    }
++
++    @Override
++    public void onPrimaryAccountChanged(PrimaryAccountChangeEvent event) {
++        if (event.getEventTypeFor() == PrimaryAccountChangeEvent.Type.CLEARED) {
++            mSession++;
++            GaiaId previous = mPrimary;
++            mPrimary = null;
++            onSignedOut(previous);
++        } else {
++            mPrimary = primaryId();
++        }
++    }
++
++    @Override
++    public void onExtendedAccountInfoUpdated(AccountInfo info) {
++        refreshCapabilities();
++    }
++
++    @Override
++    public void onRefreshTokensLoaded(@IdentityManager.RefreshTokensLoadingState int state) {
++        refreshCapabilities();
++    }
++
++    @Override
++    public void onRefreshTokenUpdatedForAccount(CoreAccountInfo info) {
++        refreshCapabilities();
++    }
++
++    @Override
++    public void onRefreshTokenRemovedForAccount(CoreAccountId id) {
++        onAccountRemoved(id.getId());
++        refreshCapabilities();
++    }
++
++    private void refreshCapabilities() {
++        if (mIdentityManager == null || mProfile == null || mProfile.shutdownStarted()) return;
++        // Reuse only results returned by Chromium's native GAIA fetcher. Do not
++        // confuse Android authenticator features with account capabilities.
++        Map<GaiaId, AccountCapabilities> next = new HashMap<>();
++        boolean recheckSupervision = false;
++        for (AccountInfo info : mIdentityManager.getExtendedAccountInfoForAccountsWithRefreshToken()) {
++            GaiaId id = info.getGaiaId();
++            AccountCapabilities caps = info.getAccountCapabilities();
++            next.put(id, caps);
++            AccountCapabilities old = mCapabilities.get(id);
++            if (caps.isSubjectToParentalControls() == Tribool.TRUE
++                    && (old == null || old.isSubjectToParentalControls() != Tribool.TRUE)) {
++                recheckSupervision = true;
++            }
++        }
++        mCapabilities = Map.copyOf(next);
++        // SigninChecker may have run before the native result was available.
++        if (recheckSupervision) notifyAccountsChanged();
++    }
++
++    /** Publishes a complete account list. Never call this with a partial one. */
++    protected final void publish(Map<String, GaiaId> ids) {
++        mIds = Map.copyOf(ids);
++    }
++
++    protected final @Nullable GaiaId visibleId(Account account) {
++        return AccountUtils.GOOGLE_ACCOUNT_TYPE.equals(account.type) ? mIds.get(account.name) : null;
++    }
++
++    protected final boolean isCurrent(Account account, @Nullable GaiaId id, int session) {
++        return id != null && session == mSession && id.equals(visibleId(account));
++    }
++
++    protected static AuthException rejected(Exception cause) {
++        // ConnectionRetry can log the cause chain. Never pass account or token data here.
++        return new AuthException(AuthException.NONTRANSIENT, cause);
++    }
++
++    @Override
++    public @Nullable GaiaId getAccountGaiaId(String accountEmail) {
++        return mIds.get(accountEmail);
++    }
++
++    private static final class VisibleAccount implements PlatformAccount {
++        final Account account;
++        final GaiaId id;
++
++        VisibleAccount(Account account, GaiaId id) {
++            this.account = account;
++            this.id = id;
++        }
++
++        @Override
++        public GaiaId getId() {
++            return id;
++        }
++
++        @Override
++        public String getEmail() {
++            return account.name;
++        }
++    }
++
++    @Override
++    public synchronized List<PlatformAccount> getPlatformAccountsSynchronous()
++            throws AccountManagerDelegateException {
++        List<PlatformAccount> result = new ArrayList<>();
++        for (Account account : getAccountsSynchronous()) {
++            GaiaId id = visibleId(account);
++            if (id == null) throw new AccountManagerDelegateException("Account ID unavailable");
++            result.add(new VisibleAccount(account, id));
++        }
++        return result;
++    }
++
++    @Override
++    public AccessTokenData getAccessTokenForPlatformAccount(PlatformAccount account, String scopes)
++            throws AuthException {
++        if (!(account instanceof VisibleAccount visible) || scopes.startsWith(SCOPE_PREFIX)) {
++            throw rejected(new IllegalArgumentException());
++        }
++        return checkedToken(visible.account, visible.id, scopes);
++    }
++
++    @Override
++    public AccessTokenData getAccessToken(Account account, String authTokenScope)
++            throws AuthException {
++        if (!authTokenScope.startsWith(SCOPE_PREFIX)) {
++            throw rejected(new IllegalArgumentException());
++        }
++        return checkedToken(
++                account, visibleId(account), authTokenScope.substring(SCOPE_PREFIX.length()));
++    }
++
++    private AccessTokenData checkedToken(Account account, @Nullable GaiaId id, String scopes)
++            throws AuthException {
++        int session = mSession;
++        if (id == null || !isCurrent(account, id, session) || scopes.trim().isEmpty()) {
++            throw rejected(new IllegalArgumentException());
++        }
++        AccessTokenData token = requestToken(account, id, scopes);
++        if (!isCurrent(account, id, session)) throw rejected(new IllegalStateException());
++        return token;
++    }
++
++    @Override
++    public void invalidateAccessTokenForPlatformAccount(String authToken) throws AuthException {
++        invalidateAccessToken(authToken);
++    }
++
++    @Override
++    public @CapabilityResponse int hasCapability(@Nullable Account account, String capability) {
++        return capabilityFor(account == null ? null : visibleId(account), capability);
++    }
++
++    @Override
++    public @CapabilityResponse int fetchCapability(PlatformAccount account, String capability) {
++        if (!(account instanceof VisibleAccount visible)
++                || !visible.id.equals(visibleId(visible.account))) {
++            return CapabilityResponse.EXCEPTION;
++        }
++        return capabilityFor(visible.id, capability);
++    }
++
++    private @CapabilityResponse int capabilityFor(@Nullable GaiaId id, String capability) {
++        AccountCapabilities caps = id == null ? null : mCapabilities.get(id);
++        if (caps == null) return CapabilityResponse.EXCEPTION;
++        // AccountManagerFacadeImpl strips this prefix when calling the delegate.
++        int value = caps.getCapabilityByName("accountcapabilities/" + capability);
++        if (value == Tribool.TRUE) return CapabilityResponse.YES;
++        if (value == Tribool.FALSE) return CapabilityResponse.NO;
++        return CapabilityResponse.EXCEPTION;
++    }
++
++    protected static @Nullable IntentRequestTracker trackerFor(Activity activity) {
++        if (activity instanceof SettingsActivity settings) return settings.getIntentRequestTracker();
++        if (activity instanceof AsyncInitializationActivity browser) {
++            return browser.getIntentRequestTracker();
++        }
++        return null;
++    }
++}
+diff --git a/components/signin/public/android/java_sources.gni b/components/signin/public/android/java_sources.gni
+index 139e930ead0b34ef844f3e45197d1ca2f830f898..f297e1acb9cf4aaa10a5ab2ddce99269465daa7b 100644
+--- a/components/signin/public/android/java_sources.gni
++++ b/components/signin/public/android/java_sources.gni
+@@ -3,4 +3,7 @@
+ # License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ # You can obtain one at https://mozilla.org/MPL/2.0/.
+ 
+-brave_components_signin_java_sources = [ "//brave/components/signin/public/android/java/src/org/chromium/components/signin/BraveNullAccountManagerDelegate.java" ]
++brave_components_signin_java_sources = [
++  "//brave/components/signin/public/android/java/src/org/chromium/components/signin/AndroidAccountManagerDelegate.java",
++  "//brave/components/signin/public/android/java/src/org/chromium/components/signin/BaseAccountManagerDelegate.java",
++]
+diff --git a/patches/chrome-android-java-AndroidManifest.xml.patch b/patches/chrome-android-java-AndroidManifest.xml.patch
+index f14491418a6bb73bc0c5054078a919a62159c255..7aabdf3052b33c03acb50425f40dda5a971a5ac3 100644
+--- a/patches/chrome-android-java-AndroidManifest.xml.patch
++++ b/patches/chrome-android-java-AndroidManifest.xml.patch
+@@ -1,5 +1,5 @@
+ diff --git a/chrome/android/java/AndroidManifest.xml b/chrome/android/java/AndroidManifest.xml
+-index d1682586580eac50b0143401b62a69802ad26085..266d665a59ff613d06528ee39458c92663827a22 100644
++index d1682586580eac50b0143401b62a69802ad26085..f8499950a7cf7e9e0caeaad555f37edb8bc2dd15 100644
+ --- a/chrome/android/java/AndroidManifest.xml
+ +++ b/chrome/android/java/AndroidManifest.xml
+ @@ -62,7 +62,9 @@ by a child template that "extends" this file.
+@@ -28,17 +28,9 @@ index d1682586580eac50b0143401b62a69802ad26085..266d665a59ff613d06528ee39458c926
+      {% endif %}
+      <!-- TODO(crbug.com/40259231): Remove this tools:ignore attribute once it's no longer necessary. -->
+      <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" tools:ignore="SystemPermissionTypo" />
+-@@ -84,11 +90,17 @@ by a child template that "extends" this file.
+-     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE" tools:ignore="SystemPermissionTypo" />
+-     <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+- 
+-+<!--
+-     <uses-permission android:name="android.permission.GET_ACCOUNTS"/>
+-+-->
++@@ -88,7 +94,9 @@ by a child template that "extends" this file.
+      <uses-permission android:name="android.permission.INTERNET"/>
+-+<!--
+      <uses-permission android:name="android.permission.MANAGE_ACCOUNTS"/>
+-+-->
+      <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+ +<!--
+      <uses-permission android:name="android.permission.NFC"/>
+@@ -46,7 +38,7 @@ index d1682586580eac50b0143401b62a69802ad26085..266d665a59ff613d06528ee39458c926
+      <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+      <!-- Permission to request promoted ongoing status (Live Updates) for Actor task notifications on Android 16+. -->
+      <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+-@@ -96,7 +108,7 @@ by a child template that "extends" this file.
++@@ -96,7 +104,7 @@ by a child template that "extends" this file.
+      <!-- Needed to determine whether an app installed on the device should handle a web navigation.  -->
+      <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+  
+@@ -55,14 +47,7 @@ index d1682586580eac50b0143401b62a69802ad26085..266d665a59ff613d06528ee39458c926
+  
+      <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+      <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+-@@ -106,12 +118,14 @@ by a child template that "extends" this file.
+-       resizeTo, moveBy}|).
+-     -->
+-     <uses-permission android:name="android.permission.REPOSITION_SELF_WINDOWS"/>
+-+<!--
+-     <uses-permission android:name="android.permission.USE_CREDENTIALS"/>
+-+-->
+-     <uses-permission-sdk-23 android:name="android.permission.USE_BIOMETRIC"/>
++@@ -111,7 +119,7 @@ by a child template that "extends" this file.
+      <uses-permission-sdk-23 android:name="android.permission.USE_FINGERPRINT"/>
+      <uses-permission android:name="android.permission.VIBRATE"/>
+      <uses-permission android:name="android.permission.WAKE_LOCK"/>
+@@ -71,7 +56,7 @@ index d1682586580eac50b0143401b62a69802ad26085..266d665a59ff613d06528ee39458c926
+  
+      <!-- Permission for using Android 14's credential management framework. -->
+      <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_QUERY_CANDIDATE_CREDENTIALS"/>
+-@@ -173,11 +187,14 @@ by a child template that "extends" this file.
++@@ -173,11 +181,14 @@ by a child template that "extends" this file.
+      <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
+      <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT"/>
+  
+@@ -86,7 +71,7 @@ index d1682586580eac50b0143401b62a69802ad26085..266d665a59ff613d06528ee39458c926
+      {% block extra_uses_permissions %}
+      {% endblock %}
+  
+-@@ -394,6 +411,7 @@ by a child template that "extends" this file.
++@@ -394,6 +405,7 @@ by a child template that "extends" this file.
+              <intent-filter>
+                  <action android:name="com.sec.android.airview.HOVER" />
+              </intent-filter>
+@@ -94,7 +79,7 @@ index d1682586580eac50b0143401b62a69802ad26085..266d665a59ff613d06528ee39458c926
+              <meta-data android:name="android.app.searchable"
+                  android:resource="@xml/searchable" />
+          </activity-alias>
+-@@ -1000,6 +1018,7 @@ by a child template that "extends" this file.
++@@ -1000,6 +1012,7 @@ by a child template that "extends" this file.
+          </service>
+  
+          <!-- Quick Action Search widget -->
+@@ -102,7 +87,7 @@ index d1682586580eac50b0143401b62a69802ad26085..266d665a59ff613d06528ee39458c926
+          <receiver
+              android:name="org.chromium.chrome.browser.quickactionsearchwidget.QuickActionSearchWidgetProvider$QuickActionSearchWidgetProviderSearch"
+              android:label="@string/quick_action_search_widget_title"
+-@@ -1030,6 +1049,8 @@ by a child template that "extends" this file.
++@@ -1030,6 +1043,8 @@ by a child template that "extends" this file.
+                  android:resource="@xml/quick_action_search_widget_dino_info" />
+          </receiver>
+  
+@@ -111,7 +96,7 @@ index d1682586580eac50b0143401b62a69802ad26085..266d665a59ff613d06528ee39458c926
+          <!-- Bookmarks widget -->
+          <receiver android:name="com.google.android.apps.chrome.appwidget.bookmarks.BookmarkThumbnailWidgetProvider"
+              android:label="@string/bookmark_widget_title"
+-@@ -1251,7 +1272,7 @@ by a child template that "extends" this file.
++@@ -1251,7 +1266,7 @@ by a child template that "extends" this file.
+  
+          <service android:name="org.chromium.chrome.browser.media.MediaCaptureNotificationService"
+              {% if enable_screen_capture == "true" %}
+@@ -120,7 +105,7 @@ index d1682586580eac50b0143401b62a69802ad26085..266d665a59ff613d06528ee39458c926
+              {% else %}
+              android:foregroundServiceType="camera|microphone"
+              {% endif %}
+-@@ -1344,6 +1365,7 @@ by a child template that "extends" this file.
++@@ -1344,6 +1359,7 @@ by a child template that "extends" this file.
+            </activity>
+          {% endif %}
+  
+diff --git a/patches/chrome-android-java-src-org-chromium-chrome-browser-settings-search-SearchIndexProviderRegistry.java.patch b/patches/chrome-android-java-src-org-chromium-chrome-browser-settings-search-SearchIndexProviderRegistry.java.patch
+index 1e293a8a76f7f9a6766285f292dfe072f07fd8e5..7aa3f2dd6fa3b5bfba1ddcecb2ebdbdeee666131 100644
+--- a/patches/chrome-android-java-src-org-chromium-chrome-browser-settings-search-SearchIndexProviderRegistry.java.patch
++++ b/patches/chrome-android-java-src-org-chromium-chrome-browser-settings-search-SearchIndexProviderRegistry.java.patch
+@@ -79,7 +79,7 @@ index c4613ba9fde6c2cce3c1e86487c6115cdacd4fc4..f2bf533e02491b7ee081cfb9d575b145
+ +                    org.chromium.chrome.browser.settings.BraveStatsPreferences.SEARCH_INDEX_DATA_PROVIDER,
+ +                    org.chromium.chrome.browser.settings.BraveOriginPreferences.SEARCH_INDEX_DATA_PROVIDER,
+ +                    org.chromium.chrome.browser.settings.BraveSearchEnginesPreferences.SEARCH_INDEX_DATA_PROVIDER,
+-+                    org.chromium.chrome.browser.settings.BraveSyncScreensPreference.SEARCH_INDEX_DATA_PROVIDER,
+++                    // ManageSyncSettings above covers account sync.
+ +                    org.chromium.chrome.browser.settings.BraveWalletNetworksPreferenceFragment.SEARCH_INDEX_DATA_PROVIDER,
+ +                    org.chromium.chrome.browser.settings.BraveWalletPreferences.SEARCH_INDEX_DATA_PROVIDER,
+ +                    org.chromium.chrome.browser.settings.BraveWebrtcPolicyPreferencesFragment.SEARCH_INDEX_DATA_PROVIDER,
+@@ -98,6 +98,6 @@ index c4613ba9fde6c2cce3c1e86487c6115cdacd4fc4..f2bf533e02491b7ee081cfb9d575b145
+ +                    org.chromium.brave.browser.custom_search_engines.settings.AddCustomSearchEnginePreferenceFragment.SEARCH_INDEX_DATA_PROVIDER,
+ +                    org.chromium.chrome.browser.settings.AppearancePreferences.SEARCH_INDEX_DATA_PROVIDER,
+ +                    org.chromium.chrome.browser.language.settings.BraveLanguageSettings.SEARCH_INDEX_DATA_PROVIDER,
+-+                    org.chromium.chrome.browser.settings.BraveExtensionsPreferences.SEARCH_INDEX_DATA_PROVIDER,
+-+                    org.chromium.chrome.browser.sync.settings.BraveManageSyncSettings.SEARCH_INDEX_DATA_PROVIDER);
+++                    // Upstream sync settings replace BraveManageSyncSettings.
+++                    org.chromium.chrome.browser.settings.BraveExtensionsPreferences.SEARCH_INDEX_DATA_PROVIDER);
+  }
+diff --git a/patches/components-signin-internal-identity_manager-account_fetcher_factory_android.cc.patch b/patches/components-signin-internal-identity_manager-account_fetcher_factory_android.cc.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..fac61af7ff6dfe5c4cb183360a2f4b69356e4524
+--- /dev/null
++++ b/patches/components-signin-internal-identity_manager-account_fetcher_factory_android.cc.patch
+@@ -0,0 +1,19 @@
++diff --git a/components/signin/internal/identity_manager/account_fetcher_factory_android.cc b/components/signin/internal/identity_manager/account_fetcher_factory_android.cc
++--- a/components/signin/internal/identity_manager/account_fetcher_factory_android.cc
+++++ b/components/signin/internal/identity_manager/account_fetcher_factory_android.cc
++@@ -7,4 +7,5 @@
+++#include "base/types/to_address.h"
++ #include "components/signin/internal/identity_manager/account_capabilities_fetcher.h"
++-#include "components/signin/internal/identity_manager/account_capabilities_fetcher_android.h"
+++#include "components/signin/internal/identity_manager/account_capabilities_fetcher_gaia.h"
++ #include "components/signin/internal/identity_manager/account_info_fetcher_gaia.h"
++ #include "components/signin/internal/identity_manager/profile_oauth2_token_service.h"
++@@ -37,6 +38,7 @@
++     AccountCapabilitiesFetcher::OnAllFetchesCompleteCallback
++         on_all_fetches_complete_callback) {
++-  return std::make_unique<AccountCapabilitiesFetcherAndroid>(
+++  return std::make_unique<AccountCapabilitiesFetcherGaia>(
+++      base::to_address(token_service_), signin_client_->GetURLLoaderFactory(),
++       account_info, fetch_priority,
++       std::move(on_some_capabilities_fetched_callback),
++       std::move(on_all_fetches_complete_callback));
+diff --git a/rewrite/chrome/android/java/AndroidManifest.xml.yaml b/rewrite/chrome/android/java/AndroidManifest.xml.yaml
+index 4a31d5bb91f400726c695e1bf4b0c6569ac78a2a..58fdb261fb6529ef32531209936b37810ce0b46c 100644
+--- a/rewrite/chrome/android/java/AndroidManifest.xml.yaml
++++ b/rewrite/chrome/android/java/AndroidManifest.xml.yaml
+@@ -55,21 +55,6 @@ substitutions:
+       pattern: 'android:foregroundServiceType="camera|microphone|mediaProjection|mediaPlayback"'
+       replace: 'android:foregroundServiceType="camera|microphone|mediaPlayback"'
+ 
+-  - description: |
+-      Disable GET_ACCOUNTS, MANAGE_ACCOUNTS and USE_CREDENTIALS.
+-
+-      Brave does not integrate with Android's account manager.
+-    count: 3
+-    regex:
+-      re_pattern:
+-        '^([ \t]*)(<uses-permission
+-        android:name="android\.permission\.(?:GET_ACCOUNTS|MANAGE_ACCOUNTS|USE_CREDENTIALS)"\s*/>)$'
+-      re_flags: [MULTILINE]
+-      replace: |-
+-        <!--
+-        \1\2
+-        -->
+-
+   - description: |
+       Disable NFC.
+ 
+diff --git a/rewrite/chrome/android/java/src/org/chromium/chrome/browser/settings/search/SearchIndexProviderRegistry.java.yaml b/rewrite/chrome/android/java/src/org/chromium/chrome/browser/settings/search/SearchIndexProviderRegistry.java.yaml
+index 1fe710063ae50b83726744dc48021bb721a91898..5d90a00aead541fb7b545a82f9d4ebc7074905e8 100644
+--- a/rewrite/chrome/android/java/src/org/chromium/chrome/browser/settings/search/SearchIndexProviderRegistry.java.yaml
++++ b/rewrite/chrome/android/java/src/org/chromium/chrome/browser/settings/search/SearchIndexProviderRegistry.java.yaml
+@@ -87,7 +87,7 @@ substitutions:
+                             org.chromium.chrome.browser.settings.BraveStatsPreferences.SEARCH_INDEX_DATA_PROVIDER,
+                             org.chromium.chrome.browser.settings.BraveOriginPreferences.SEARCH_INDEX_DATA_PROVIDER,
+                             org.chromium.chrome.browser.settings.BraveSearchEnginesPreferences.SEARCH_INDEX_DATA_PROVIDER,
+-                            org.chromium.chrome.browser.settings.BraveSyncScreensPreference.SEARCH_INDEX_DATA_PROVIDER,
++                            // ManageSyncSettings above covers account sync.
+                             org.chromium.chrome.browser.settings.BraveWalletNetworksPreferenceFragment.SEARCH_INDEX_DATA_PROVIDER,
+                             org.chromium.chrome.browser.settings.BraveWalletPreferences.SEARCH_INDEX_DATA_PROVIDER,
+                             org.chromium.chrome.browser.settings.BraveWebrtcPolicyPreferencesFragment.SEARCH_INDEX_DATA_PROVIDER,
+@@ -106,5 +106,5 @@ substitutions:
+                             org.chromium.brave.browser.custom_search_engines.settings.AddCustomSearchEnginePreferenceFragment.SEARCH_INDEX_DATA_PROVIDER,
+                             org.chromium.chrome.browser.settings.AppearancePreferences.SEARCH_INDEX_DATA_PROVIDER,
+                             org.chromium.chrome.browser.language.settings.BraveLanguageSettings.SEARCH_INDEX_DATA_PROVIDER,
+-                            org.chromium.chrome.browser.settings.BraveExtensionsPreferences.SEARCH_INDEX_DATA_PROVIDER,
+-                            org.chromium.chrome.browser.sync.settings.BraveManageSyncSettings.SEARCH_INDEX_DATA_PROVIDER);
++                            // Upstream sync settings replace BraveManageSyncSettings.
++                            org.chromium.chrome.browser.settings.BraveExtensionsPreferences.SEARCH_INDEX_DATA_PROVIDER);
+diff --git a/test/BUILD.gn b/test/BUILD.gn
+index a063ac89312c15231a20fa07f82a4a29e818f58c..fec4e9dec79cf6efd98e2c7a4c0bce6e84e083fd 100644
+--- a/test/BUILD.gn
++++ b/test/BUILD.gn
+@@ -1894,10 +1894,8 @@ if (is_android) {
+       "//brave/android/javatests/org/chromium/chrome/browser/settings/search/BraveAppearanceSearchIndexTest.java",
+       "//brave/android/javatests/org/chromium/chrome/browser/settings/search/BraveAutofillOptionsSearchIndexTest.java",
+       "//brave/android/javatests/org/chromium/chrome/browser/settings/search/BraveMainSettingsSearchIndexTest.java",
+-      "//brave/android/javatests/org/chromium/chrome/browser/sync/BraveManageSyncSettingsTest.java",
+       "//brave/android/javatests/org/chromium/chrome/browser/toolbar/BraveBottomBarToolbarTest.java",
+       "//brave/android/javatests/org/chromium/chrome/browser/toolbar/BraveToolbarManagerTest.java",
+-      "//brave/android/javatests/org/chromium/chrome/browser/toolbar/BraveToolbarSigninButtonTest.java",
+       "//brave/android/javatests/org/chromium/chrome/browser/toolbar/BraveYouTubePipIconTest.java",
+     ]
+ 

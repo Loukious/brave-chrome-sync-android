@@ -1,0 +1,41 @@
+name: Check automation and patches
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scripts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      upstream_tag: ${{ steps.newest.outputs.upstream_tag }}
+      upstream_sha: ${{ steps.newest.outputs.upstream_sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check the generated workflow
+        run: python3 scripts/generate_workflow.py --check
+      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Exercise signing, release selection, checkpoints and checkout guards
+        run: |
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          python3 -m unittest discover -s tests -v
+      - name: Find the newest Nightly
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/upstream.py
+  pinned:
+    uses: ./.github/workflows/check-source.yml
+    with:
+      backends: true
+  newest:
+    needs: scripts
+    uses: ./.github/workflows/check-source.yml
+    with:
+      upstream_tag: ${{ needs.scripts.outputs.upstream_tag }}
+      upstream_sha: ${{ needs.scripts.outputs.upstream_sha }}

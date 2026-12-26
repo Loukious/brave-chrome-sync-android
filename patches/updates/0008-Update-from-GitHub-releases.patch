@@ -1,0 +1,933 @@
+diff --git a/android/brave_java_sources.gni b/android/brave_java_sources.gni
+index 3d5352f0291b21b2314038d5b96b9eac219fddb8..b02210175ccdd5744ca16770033e08011feb6db9 100644
+--- a/android/brave_java_sources.gni
++++ b/android/brave_java_sources.gni
+@@ -461,6 +461,12 @@ brave_java_sources = [
+   "../../brave/android/java/org/chromium/chrome/browser/ui/BraveAdaptiveToolbarUiCoordinator.java",
+   "../../brave/android/java/org/chromium/chrome/browser/ui/BraveExclusiveAccessNotice.java",
+   "../../brave/android/java/org/chromium/chrome/browser/ui/system/BraveStatusBarColorController.java",
++  "../../brave/android/java/org/chromium/chrome/browser/updates/AppRelease.java",
++  "../../brave/android/java/org/chromium/chrome/browser/updates/AppUpdater.java",
++  "../../brave/android/java/org/chromium/chrome/browser/updates/UpdateJobService.java",
++  "../../brave/android/java/org/chromium/chrome/browser/updates/UpdateNotification.java",
++  "../../brave/android/java/org/chromium/chrome/browser/updates/UpdatePreference.java",
++  "../../brave/android/java/org/chromium/chrome/browser/updates/UpdateStatusReceiver.java",
+   "../../brave/android/java/org/chromium/chrome/browser/upgrade/BravePackageReplacedBroadcastReceiver.java",
+   "../../brave/android/java/org/chromium/chrome/browser/upgrade/NotificationIntent.java",
+   "../../brave/android/java/org/chromium/chrome/browser/util/BraveDbUtil.java",
+diff --git a/android/java/AndroidManifest.xml b/android/java/AndroidManifest.xml
+index cd10c44e58f833b1b452dbd8ab997219c4b92a64..0f62062211840dd5bb24677ea0e58e471e0a7dec 100644
+--- a/android/java/AndroidManifest.xml
++++ b/android/java/AndroidManifest.xml
+@@ -142,6 +142,14 @@
+     android:noHistory="true"
+     android:launchMode="singleTask"/>
+
++<!-- Updates from this project's releases -->
++<service
++    android:name="org.chromium.chrome.browser.updates.UpdateJobService"
++    android:permission="android.permission.BIND_JOB_SERVICE"
++    android:exported="false"/>
++<receiver android:name="org.chromium.chrome.browser.updates.UpdateStatusReceiver"
++    android:exported="false"/>
++
+ <!-- Upgrade related -->
+ <receiver android:name="org.chromium.chrome.browser.upgrade.BravePackageReplacedBroadcastReceiver"
+     android:exported="false">
+diff --git a/android/java/brave-res/xml/shields_main_preferences.xml b/android/java/brave-res/xml/shields_main_preferences.xml
+index c4d66cebc52eeeb598e13b747dd41466e98fe64c..0771374e97dfc5e82e7e18ec50db680acde83713 100644
+--- a/android/java/brave-res/xml/shields_main_preferences.xml
++++ b/android/java/brave-res/xml/shields_main_preferences.xml
+@@ -18,4 +18,8 @@
+         android:key="brave_extensions"
+         android:order="28"
+         android:title="@string/menu_extensions"/>
++    <org.chromium.chrome.browser.updates.UpdatePreference
++        android:key="app_updates"
++        android:order="33"
++        android:title="@string/app_updates_title"/>
+ </PreferenceScreen>
+diff --git a/android/java/org/chromium/chrome/browser/app/BraveActivity.java b/android/java/org/chromium/chrome/browser/app/BraveActivity.java
+index 98b8ea756e2deb10debd441532c153ee3963cf9a..6bb187acc4bf0ad29fbc601a79e0f1defd9555f2 100644
+--- a/android/java/org/chromium/chrome/browser/app/BraveActivity.java
++++ b/android/java/org/chromium/chrome/browser/app/BraveActivity.java
+@@ -217,6 +217,7 @@ import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
+ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager.SnackbarController;
+ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManagerProvider;
++import org.chromium.chrome.browser.updates.UpdateJobService;
+ import org.chromium.chrome.browser.util.BraveDbUtil;
+ import org.chromium.chrome.browser.util.KeyboardVisibilityHelper;
+ import org.chromium.chrome.browser.util.LiveDataUtil;
+@@ -1302,6 +1303,10 @@ public abstract class BraveActivity extends ChromeActivity
+
+         super.finishNativeInitialization();
+
++        PostTask.postTask(
++                TaskTraits.BEST_EFFORT_MAY_BLOCK,
++                () -> UpdateJobService.schedule(getApplicationContext()));
++
+         boolean isFirstInstall = PackageUtils.isFirstInstall(this);
+
+         String countryCode = Locale.getDefault().getCountry();
+diff --git a/android/java/org/chromium/chrome/browser/updates/AppRelease.java b/android/java/org/chromium/chrome/browser/updates/AppRelease.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..7d8830a34ec19fcd787abb773dc61ec83827d157
+--- /dev/null
++++ b/android/java/org/chromium/chrome/browser/updates/AppRelease.java
+@@ -0,0 +1,155 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.chrome.browser.updates;
++
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++
++import org.json.JSONArray;
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import java.time.Instant;
++import java.time.format.DateTimeParseException;
++import java.util.Locale;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++
++/** A published build of this browser, and the rules for which build replaces which. */
++@NullMarked
++final class AppRelease implements Comparable<AppRelease> {
++    static final String REPOSITORY = "Loukious/brave-chrome-sync-android";
++    static final String SUMS = "SHA256SUMS";
++
++    private static final Pattern TAG =
++            Pattern.compile("v(\\d{1,4})\\.(\\d{1,4})\\.(\\d{1,4})-sync\\.r(\\d{1,6})\\.[0-9a-f]{12}");
++
++    final String tag;
++    final Instant time;
++    final String apkUrl;
++    final String sumsUrl;
++    final String digest;
++    final long size;
++    private final long[] mOrder = new long[4];
++
++    private AppRelease(
++            String tag, Instant time, String apkUrl, String sumsUrl, String digest, long size) {
++        this.tag = tag;
++        this.time = time;
++        this.apkUrl = apkUrl;
++        this.sumsUrl = sumsUrl;
++        this.digest = digest;
++        this.size = size;
++        Matcher match = TAG.matcher(tag);
++        if (!match.matches()) throw new IllegalArgumentException("Not a release tag");
++        for (int i = 0; i < mOrder.length; i++) mOrder[i] = Long.parseLong(match.group(i + 1));
++    }
++
++    /** Reads what the packaging step recorded in this APK, or null for a local build. */
++    static @Nullable AppRelease installed(String json) {
++        try {
++            JSONObject identity = new JSONObject(json);
++            return new AppRelease(
++                    identity.getString("release_tag"),
++                    Instant.parse(identity.getString("built_at")),
++                    "",
++                    "",
++                    "",
++                    0);
++        } catch (JSONException | DateTimeParseException | IllegalArgumentException e) {
++            return null;
++        }
++    }
++
++    String version() {
++        return tag.substring(1, tag.indexOf('-'));
++    }
++
++    String fileName() {
++        return "brave-chrome-sync-" + tag + "-android-arm64.apk";
++    }
++
++    /** Orders by Brave version, then patch revision. Rebuilds of both are ordered by time. */
++    @Override
++    public int compareTo(AppRelease other) {
++        for (int i = 0; i < mOrder.length; i++) {
++            int order = Long.compare(mOrder[i], other.mOrder[i]);
++            if (order != 0) return order;
++        }
++        return tag.equals(other.tag) ? 0 : time.compareTo(other.time);
++    }
++
++    @Override
++    public boolean equals(@Nullable Object other) {
++        return other instanceof AppRelease release && tag.equals(release.tag);
++    }
++
++    @Override
++    public int hashCode() {
++        return tag.hashCode();
++    }
++
++    /** Picks the newest complete release from GitHub's list, or null if none beats this build. */
++    static @Nullable AppRelease newest(String releases, AppRelease installed) throws JSONException {
++        AppRelease best = null;
++        JSONArray list = new JSONArray(releases);
++        for (int i = 0; i < list.length(); i++) {
++            AppRelease release = published(list.getJSONObject(i));
++            if (release == null || release.compareTo(installed) <= 0) continue;
++            if (best == null || release.compareTo(best) > 0) best = release;
++        }
++        return best;
++    }
++
++    private static @Nullable AppRelease published(JSONObject json) {
++        try {
++            if (json.getBoolean("draft") || json.getBoolean("prerelease")) return null;
++            String tag = json.getString("tag_name");
++            String base = "https://github.com/" + REPOSITORY + "/releases/download/" + tag + "/";
++            AppRelease named =
++                    new AppRelease(tag, Instant.parse(json.getString("published_at")), "", "", "", 0);
++            String apk = "";
++            String sums = "";
++            String digest = "";
++            long size = 0;
++            JSONArray assets = json.getJSONArray("assets");
++            for (int i = 0; i < assets.length(); i++) {
++                JSONObject asset = assets.getJSONObject(i);
++                String name = asset.getString("name");
++                String url = asset.getString("browser_download_url");
++                // Never follow a link to somebody else's file.
++                if (!url.equals(base + name)) continue;
++                if (name.equals(named.fileName())) {
++                    apk = url;
++                    size = asset.getLong("size");
++                    digest = asset.isNull("digest") ? "" : asset.optString("digest");
++                } else if (name.equals(SUMS)) {
++                    sums = url;
++                }
++            }
++            if (apk.isEmpty() || sums.isEmpty() || size <= 0) return null;
++            return new AppRelease(tag, named.time, apk, sums, digest, size);
++        } catch (JSONException | DateTimeParseException | IllegalArgumentException e) {
++            return null;
++        }
++    }
++
++    /**
++     * @return The SHA-256 that both the checksum file and, when present, GitHub give for the APK,
++     *     or null if it is missing or they disagree.
++     */
++    @Nullable String expectedHash(String sums) {
++        String hash = null;
++        for (String line : sums.split("\n")) {
++            String[] parts = line.trim().split("  ", 2);
++            if (parts.length != 2 || !parts[1].equals(fileName())) continue;
++            if (hash != null || !parts[0].matches("[0-9a-f]{64}")) return null;
++            hash = parts[0];
++        }
++        if (hash == null) return null;
++        String claimed = digest.toLowerCase(Locale.ROOT);
++        return claimed.isEmpty() || claimed.equals("sha256:" + hash) ? hash : null;
++    }
++}
+diff --git a/android/java/org/chromium/chrome/browser/updates/AppUpdater.java b/android/java/org/chromium/chrome/browser/updates/AppUpdater.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..a403cad1a41646a779b9765cd9d9a9e83eff9140
+--- /dev/null
++++ b/android/java/org/chromium/chrome/browser/updates/AppUpdater.java
+@@ -0,0 +1,305 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.chrome.browser.updates;
++
++import android.app.PendingIntent;
++import android.content.Context;
++import android.content.Intent;
++import android.content.pm.PackageInfo;
++import android.content.pm.PackageInstaller;
++import android.content.pm.PackageManager;
++import android.content.pm.Signature;
++import android.net.ConnectivityManager;
++import android.os.Build;
++
++import org.chromium.base.ApplicationState;
++import org.chromium.base.ApplicationStatus;
++import org.chromium.base.ContextUtils;
++import org.chromium.base.FileUtils;
++import org.chromium.base.Log;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++
++import org.json.JSONException;
++
++import java.io.ByteArrayOutputStream;
++import java.io.File;
++import java.io.FileInputStream;
++import java.io.FileOutputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.OutputStream;
++import java.net.HttpURLConnection;
++import java.net.URL;
++import java.nio.charset.StandardCharsets;
++import java.security.GeneralSecurityException;
++import java.security.MessageDigest;
++import java.util.Arrays;
++import java.util.HashSet;
++import java.util.Set;
++
++/**
++ * Updates this browser from its own GitHub releases. Android accepts an update only if it has the
++ * same signature; this also checks the published checksums, and refuses older versions. All methods
++ * that touch the network or files block, and run one at a time.
++ */
++@NullMarked
++final class AppUpdater {
++    private static final String TAG = "AppUpdater";
++    private static final String IDENTITY = "sync_release.json";
++    private static final String FEED =
++            "https://api.github.com/repos/" + AppRelease.REPOSITORY + "/releases?per_page=20";
++    private static final int TIMEOUT_MILLIS = 30_000;
++    private static final int MAX_TEXT_BYTES = 4 * 1024 * 1024;
++
++    /** What an attempt led to. */
++    enum Result {
++        /** Built locally, so there is no published build to compare with. */
++        NOT_A_RELEASE,
++        UP_TO_DATE,
++        /** Found and not downloaded, because this network may cost money. */
++        AVAILABLE,
++        /** Downloaded and checked, but Android has not been asked to install it yet. */
++        READY,
++        INSTALLING,
++        FAILED
++    }
++
++    private final Context mContext;
++
++    AppUpdater(Context context) {
++        mContext = context.getApplicationContext();
++    }
++
++    /** Progress of a download, in percent. */
++    interface Progress {
++        void onProgress(int percent);
++    }
++
++    @Nullable AppRelease installed() {
++        try (InputStream in = mContext.getAssets().open(IDENTITY)) {
++            return AppRelease.installed(
++                    new String(FileUtils.readStream(in), StandardCharsets.UTF_8));
++        } catch (IOException e) {
++            return null;
++        }
++    }
++
++    /**
++     * Checks, downloads and installs.
++     *
++     * @param requested Whether the user asked for this, which allows a metered download and
++     *     installing while the browser is open.
++     */
++    Result update(boolean requested, Progress progress) {
++        synchronized (AppUpdater.class) {
++            AppRelease installed = installed();
++            if (installed == null) return Result.NOT_A_RELEASE;
++            try {
++                AppRelease release =
++                        AppRelease.newest(text(FEED, "application/vnd.github+json"), installed);
++                if (release == null) {
++                    clean(null);
++                    return Result.UP_TO_DATE;
++                }
++                File apk = new File(folder(), release.fileName());
++                String hash = release.expectedHash(text(release.sumsUrl, "*/*"));
++                if (hash == null) throw new IOException("Published checksums do not agree");
++                clean(apk);
++                if (!hash.equals(sha256(apk))) {
++                    if (!requested && isMetered()) return Result.AVAILABLE;
++                    download(release, apk, progress);
++                    if (!hash.equals(sha256(apk))) {
++                        apk.delete();
++                        throw new IOException("Downloaded file does not match its checksum");
++                    }
++                }
++                check(apk);
++                // Installing closes the browser, so do not do that to someone who is using it.
++                if (!requested && isInUse()) return Result.READY;
++                if (!mContext.getPackageManager().canRequestPackageInstalls()) return Result.READY;
++                install(apk);
++                return Result.INSTALLING;
++            } catch (IOException | JSONException | GeneralSecurityException e) {
++                Log.w(TAG, "Update failed: %s", e.getMessage());
++                return Result.FAILED;
++            }
++        }
++    }
++
++    private File folder() throws IOException {
++        File folder = new File(mContext.getNoBackupFilesDir(), "updates");
++        if (!folder.isDirectory() && !folder.mkdirs()) throw new IOException("No update folder");
++        return folder;
++    }
++
++    /** Deletes every downloaded file except one. */
++    private void clean(@Nullable File keep) throws IOException {
++        File[] files = folder().listFiles();
++        if (files == null) return;
++        for (File file : files) {
++            if (keep != null && file.getName().startsWith(keep.getName())) continue;
++            file.delete();
++        }
++    }
++
++    private boolean isMetered() {
++        ConnectivityManager network = mContext.getSystemService(ConnectivityManager.class);
++        return network == null || network.isActiveNetworkMetered();
++    }
++
++    private static boolean isInUse() {
++        int state = ApplicationStatus.getStateForApplication();
++        return state == ApplicationState.HAS_RUNNING_ACTIVITIES
++                || state == ApplicationState.HAS_PAUSED_ACTIVITIES;
++    }
++
++    private static HttpURLConnection open(String url, long offset, String accept)
++            throws IOException {
++        HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
++        connection.setConnectTimeout(TIMEOUT_MILLIS);
++        connection.setReadTimeout(TIMEOUT_MILLIS);
++        connection.setRequestProperty("Accept", accept);
++        connection.setRequestProperty("User-Agent", "brave-chrome-sync-android");
++        if (offset > 0) connection.setRequestProperty("Range", "bytes=" + offset + "-");
++        return connection;
++    }
++
++    private static String text(String url, String accept) throws IOException {
++        HttpURLConnection connection = open(url, 0, accept);
++        try (InputStream in = connection.getInputStream()) {
++            if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) {
++                throw new IOException("HTTP " + connection.getResponseCode());
++            }
++            var out = new ByteArrayOutputStream();
++            byte[] buffer = new byte[16 * 1024];
++            for (int count; (count = in.read(buffer)) > 0; ) {
++                out.write(buffer, 0, count);
++                if (out.size() > MAX_TEXT_BYTES) throw new IOException("Response is too long");
++            }
++            return out.toString(StandardCharsets.UTF_8.name());
++        } finally {
++            connection.disconnect();
++        }
++    }
++
++    /** Continues an interrupted download, which matters for a file this large. */
++    private static void download(AppRelease release, File target, Progress progress)
++            throws IOException {
++        File partial = new File(target.getPath() + ".part");
++        long offset = partial.length();
++        if (offset >= release.size) {
++            partial.delete();
++            offset = 0;
++        }
++        HttpURLConnection connection = open(release.apkUrl, offset, "*/*");
++        try (InputStream in = connection.getInputStream()) {
++            int status = connection.getResponseCode();
++            if (status == HttpURLConnection.HTTP_OK) {
++                offset = 0;
++            } else if (status != HttpURLConnection.HTTP_PARTIAL) {
++                throw new IOException("HTTP " + status);
++            }
++            int shown = -1;
++            try (var out = new FileOutputStream(partial, /* append= */ offset > 0)) {
++                byte[] buffer = new byte[256 * 1024];
++                for (int count; (count = in.read(buffer)) > 0; ) {
++                    offset += count;
++                    if (offset > release.size) throw new IOException("File is too long");
++                    out.write(buffer, 0, count);
++                    int percent = (int) (offset * 100 / release.size);
++                    if (percent != shown) progress.onProgress(shown = percent);
++                }
++                out.getFD().sync();
++            }
++        } finally {
++            connection.disconnect();
++        }
++        if (offset != release.size) throw new IOException("Download was interrupted");
++        if (!partial.renameTo(target)) throw new IOException("Cannot keep the download");
++    }
++
++    private static String sha256(File file) throws IOException, GeneralSecurityException {
++        if (!file.isFile()) return "";
++        MessageDigest digest = MessageDigest.getInstance("SHA-256");
++        try (InputStream in = new FileInputStream(file)) {
++            byte[] buffer = new byte[256 * 1024];
++            for (int count; (count = in.read(buffer)) > 0; ) digest.update(buffer, 0, count);
++        }
++        StringBuilder text = new StringBuilder();
++        for (byte value : digest.digest()) text.append(String.format("%02x", value));
++        return text.toString();
++    }
++
++    /** Android repeats these checks, but its errors would not tell the user anything useful. */
++    private void check(File apk) throws IOException {
++        PackageManager packages = mContext.getPackageManager();
++        int flags = PackageManager.GET_SIGNING_CERTIFICATES;
++        PackageInfo next = packages.getPackageArchiveInfo(apk.getPath(), flags);
++        PackageInfo current;
++        try {
++            current = packages.getPackageInfo(mContext.getPackageName(), flags);
++        } catch (PackageManager.NameNotFoundException e) {
++            throw new IOException("Cannot read the installed app");
++        }
++        if (next == null || !current.packageName.equals(next.packageName)) {
++            throw new IOException("Update is for another app");
++        }
++        if (next.getLongVersionCode() < current.getLongVersionCode()) {
++            throw new IOException("Update is older than the installed app");
++        }
++        // Some Android versions cannot read this from a file. The installer still checks it.
++        if (next.signingInfo != null && !signers(next).equals(signers(current))) {
++            throw new IOException("Update has another signature");
++        }
++    }
++
++    private static Set<Signature> signers(PackageInfo info) {
++        return info.signingInfo == null
++                ? Set.of()
++                : new HashSet<>(Arrays.asList(info.signingInfo.getApkContentsSigners()));
++    }
++
++    private void install(File apk) throws IOException {
++        PackageInstaller installer = mContext.getPackageManager().getPackageInstaller();
++        // Only our own unfinished sessions are listed. Their files would stay behind otherwise.
++        for (PackageInstaller.SessionInfo old : installer.getMySessions()) {
++            try {
++                installer.abandonSession(old.getSessionId());
++            } catch (SecurityException e) {
++                // Already finished.
++            }
++        }
++        var params =
++                new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
++        params.setAppPackageName(mContext.getPackageName());
++        params.setSize(apk.length());
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
++            // Android may still ask, for example if another app installed this one.
++            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
++        }
++        int id = installer.createSession(params);
++        try (PackageInstaller.Session session = installer.openSession(id)) {
++            try (InputStream in = new FileInputStream(apk);
++                    OutputStream out = session.openWrite("base.apk", 0, apk.length())) {
++                FileUtils.copyStream(in, out);
++                session.fsync(out);
++            }
++            Intent status = new Intent(mContext, UpdateStatusReceiver.class);
++            // The installer fills in the result, so this has to be mutable.
++            int flags = PendingIntent.FLAG_UPDATE_CURRENT;
++            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) flags |= PendingIntent.FLAG_MUTABLE;
++            session.commit(
++                    PendingIntent.getBroadcast(mContext, id, status, flags).getIntentSender());
++        } catch (IOException | RuntimeException e) {
++            installer.abandonSession(id);
++            throw e instanceof IOException io ? io : new IOException("Cannot install");
++        }
++    }
++
++    static AppUpdater get() {
++        return new AppUpdater(ContextUtils.getApplicationContext());
++    }
++}
+diff --git a/android/java/org/chromium/chrome/browser/updates/UpdateJobService.java b/android/java/org/chromium/chrome/browser/updates/UpdateJobService.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..06d5831fcffb8aff7cf716c391ef949ceb4d99a1
+--- /dev/null
++++ b/android/java/org/chromium/chrome/browser/updates/UpdateJobService.java
+@@ -0,0 +1,71 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.chrome.browser.updates;
++
++import android.app.job.JobInfo;
++import android.app.job.JobParameters;
++import android.app.job.JobScheduler;
++import android.app.job.JobService;
++import android.content.ComponentName;
++import android.content.Context;
++import android.content.Intent;
++
++import org.chromium.base.IntentUtils;
++import org.chromium.base.task.PostTask;
++import org.chromium.base.task.TaskTraits;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.chrome.browser.settings.SettingsActivity;
++
++/** Looks for updates every six hours, whether or not the browser is open. */
++@NullMarked
++public class UpdateJobService extends JobService {
++    private static final int JOB_ID = 0x53594e43;
++    private static final long INTERVAL_MILLIS = 6 * 60 * 60 * 1000L;
++    private static final long BACKOFF_MILLIS = 30 * 60 * 1000L;
++
++    /** Starts the regular checks. Cheap enough to call at every start. */
++    public static void schedule(Context context) {
++        JobScheduler scheduler = context.getSystemService(JobScheduler.class);
++        if (scheduler == null || scheduler.getPendingJob(JOB_ID) != null) return;
++        scheduler.schedule(
++                new JobInfo.Builder(JOB_ID, new ComponentName(context, UpdateJobService.class))
++                        .setPeriodic(INTERVAL_MILLIS)
++                        .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
++                        .setBackoffCriteria(BACKOFF_MILLIS, JobInfo.BACKOFF_POLICY_LINEAR)
++                        .setPersisted(true)
++                        .build());
++    }
++
++    @Override
++    public boolean onStartJob(JobParameters params) {
++        PostTask.postTask(
++                TaskTraits.BEST_EFFORT_MAY_BLOCK,
++                () -> {
++                    AppUpdater.Result result = AppUpdater.get().update(false, percent -> {});
++                    switch (result) {
++                        case READY, AVAILABLE -> {
++                            Intent settings = new Intent(this, SettingsActivity.class);
++                            settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++                            IntentUtils.addTrustedIntentExtras(settings);
++                            UpdateNotification.show(this, settings);
++                        }
++                        case UP_TO_DATE -> UpdateNotification.cancel(this);
++                        default -> {}
++                    }
++                    // Comes back sooner if the browser was in use or the connection failed.
++                    jobFinished(
++                            params,
++                            result == AppUpdater.Result.READY
++                                    || result == AppUpdater.Result.FAILED);
++                });
++        return true;
++    }
++
++    @Override
++    public boolean onStopJob(JobParameters params) {
++        // The download keeps what it has, and the next attempt continues it.
++        return true;
++    }
++}
+diff --git a/android/java/org/chromium/chrome/browser/updates/UpdateNotification.java b/android/java/org/chromium/chrome/browser/updates/UpdateNotification.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..aecd59ad17a62bcea888439a927bf028b5f8c57e
+--- /dev/null
++++ b/android/java/org/chromium/chrome/browser/updates/UpdateNotification.java
+@@ -0,0 +1,55 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.chrome.browser.updates;
++
++import android.app.Notification;
++import android.app.NotificationChannel;
++import android.app.NotificationManager;
++import android.app.PendingIntent;
++import android.content.Context;
++import android.content.Intent;
++
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.chrome.R;
++
++/** Tells the user that an update needs them. */
++@NullMarked
++final class UpdateNotification {
++    private static final String CHANNEL = "app_updates";
++    private static final int ID = 0x5359;
++
++    private UpdateNotification() {}
++
++    static void show(Context context, Intent open) {
++        NotificationManager manager = context.getSystemService(NotificationManager.class);
++        if (manager == null) return;
++        manager.createNotificationChannel(
++                new NotificationChannel(
++                        CHANNEL,
++                        context.getString(R.string.app_updates_title),
++                        NotificationManager.IMPORTANCE_LOW));
++        PendingIntent tap =
++                PendingIntent.getActivity(
++                        context,
++                        ID,
++                        open,
++                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
++        // Does nothing if the user has not allowed notifications. Settings shows the same state.
++        manager.notify(
++                ID,
++                new Notification.Builder(context, CHANNEL)
++                        .setSmallIcon(R.drawable.ic_chrome)
++                        .setContentTitle(context.getString(R.string.app_updates_ready))
++                        .setContentText(context.getString(R.string.app_updates_tap_to_install))
++                        .setContentIntent(tap)
++                        .setAutoCancel(true)
++                        .build());
++    }
++
++    static void cancel(Context context) {
++        NotificationManager manager = context.getSystemService(NotificationManager.class);
++        if (manager != null) manager.cancel(ID);
++    }
++}
+diff --git a/android/java/org/chromium/chrome/browser/updates/UpdatePreference.java b/android/java/org/chromium/chrome/browser/updates/UpdatePreference.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..76fb466b96da3a91dab2eeeea11603da23e939d3
+--- /dev/null
++++ b/android/java/org/chromium/chrome/browser/updates/UpdatePreference.java
+@@ -0,0 +1,78 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.chrome.browser.updates;
++
++import android.content.Context;
++import android.content.Intent;
++import android.net.Uri;
++import android.provider.Settings;
++import android.util.AttributeSet;
++
++import org.chromium.base.task.PostTask;
++import org.chromium.base.task.TaskTraits;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.chrome.R;
++import org.chromium.components.browser_ui.settings.ChromeBasePreference;
++
++/** Settings row that shows the installed build and updates it when tapped. */
++@NullMarked
++public class UpdatePreference extends ChromeBasePreference {
++    private boolean mBusy;
++
++    public UpdatePreference(Context context, @Nullable AttributeSet attrs) {
++        super(context, attrs);
++        AppRelease installed = AppUpdater.get().installed();
++        setSummary(
++                installed == null
++                        ? context.getString(R.string.app_updates_local_build)
++                        : installed.tag);
++    }
++
++    @Override
++    protected void onClick() {
++        Context context = getContext();
++        if (mBusy) return;
++        if (AppUpdater.get().installed() == null) return;
++        if (!context.getPackageManager().canRequestPackageInstalls()) {
++            context.startActivity(
++                    new Intent(
++                            Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
++                            Uri.parse("package:" + context.getPackageName())));
++            return;
++        }
++        mBusy = true;
++        setSummary(R.string.app_updates_checking);
++        PostTask.postTask(
++                TaskTraits.USER_VISIBLE_MAY_BLOCK,
++                () -> {
++                    AppUpdater.Result result =
++                            AppUpdater.get().update(true, percent -> show(downloading(percent)));
++                    String text =
++                            context.getString(
++                                    switch (result) {
++                                        case UP_TO_DATE -> R.string.app_updates_up_to_date;
++                                        case INSTALLING -> R.string.app_updates_installing;
++                                        case READY, AVAILABLE -> R.string.app_updates_ready;
++                                        case NOT_A_RELEASE -> R.string.app_updates_local_build;
++                                        case FAILED -> R.string.app_updates_failed;
++                                    });
++                    PostTask.postTask(
++                            TaskTraits.UI_DEFAULT,
++                            () -> {
++                                mBusy = false;
++                                setSummary(text);
++                            });
++                });
++    }
++
++    private String downloading(int percent) {
++        return getContext().getString(R.string.app_updates_downloading, percent);
++    }
++
++    private void show(String text) {
++        PostTask.postTask(TaskTraits.UI_DEFAULT, () -> { if (mBusy) setSummary(text); });
++    }
++}
+diff --git a/android/java/org/chromium/chrome/browser/updates/UpdateStatusReceiver.java b/android/java/org/chromium/chrome/browser/updates/UpdateStatusReceiver.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..6e409055bedcc3dbe30c2541bbd8b08942e97fb0
+--- /dev/null
++++ b/android/java/org/chromium/chrome/browser/updates/UpdateStatusReceiver.java
+@@ -0,0 +1,42 @@
++// This Source Code Form is subject to the terms of the Mozilla Public
++// License, v. 2.0. If a copy of the MPL was not distributed with this file,
++// You can obtain one at https://mozilla.org/MPL/2.0/.
++
++package org.chromium.chrome.browser.updates;
++
++import android.content.BroadcastReceiver;
++import android.content.Context;
++import android.content.Intent;
++import android.content.pm.PackageInstaller;
++
++import org.chromium.base.ApplicationState;
++import org.chromium.base.ApplicationStatus;
++import org.chromium.base.IntentUtils;
++import org.chromium.base.Log;
++import org.chromium.build.annotations.NullMarked;
++
++/** Hears from Android how an installation is going. Not exported. */
++@NullMarked
++public class UpdateStatusReceiver extends BroadcastReceiver {
++    @Override
++    public void onReceive(Context context, Intent intent) {
++        int status =
++                IntentUtils.safeGetIntExtra(
++                        intent,
++                        PackageInstaller.EXTRA_STATUS,
++                        PackageInstaller.STATUS_FAILURE);
++        if (status == PackageInstaller.STATUS_SUCCESS) return;
++        if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
++            Log.w("AppUpdater", "Android refused the update: %d", status);
++            return;
++        }
++        Intent confirm = IntentUtils.safeGetParcelableExtra(intent, Intent.EXTRA_INTENT);
++        if (confirm == null) return;
++        confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
++        if (ApplicationStatus.getStateForApplication() == ApplicationState.HAS_RUNNING_ACTIVITIES) {
++            context.startActivity(confirm);
++        } else {
++            UpdateNotification.show(context, confirm);
++        }
++    }
++}
+diff --git a/browser/ui/android/strings/android_brave_strings.grd b/browser/ui/android/strings/android_brave_strings.grd
+index 1761673c7df2e5f270b77ea81a0a8b876d56952a..bbb4a540ab7714eeaeedd554917d0a8ef2fc6114 100644
+--- a/browser/ui/android/strings/android_brave_strings.grd
++++ b/browser/ui/android/strings/android_brave_strings.grd
+@@ -781,6 +781,33 @@ This file contains all "about" strings.  It is set to NOT be translated, in tran
+       <message name="IDS_GOOGLE_SIGNIN_OTHER_ACCOUNT" desc="Shown when the user signs in again with an account other than the expected one.">
+         You signed in with a different account
+       </message>
++      <message name="IDS_APP_UPDATES_TITLE" desc="Title of the settings row and notification channel for updates of this browser.">
++        App updates
++      </message>
++      <message name="IDS_APP_UPDATES_LOCAL_BUILD" desc="Shown when the browser was not packaged with a release identity.">
++        This build doesn’t update itself
++      </message>
++      <message name="IDS_APP_UPDATES_CHECKING" desc="Shown while looking for an update.">
++        Checking for updates…
++      </message>
++      <message name="IDS_APP_UPDATES_DOWNLOADING" desc="Shown while an update downloads.">
++        Downloading update: <ph name="PERCENT">%1$d<ex>42</ex></ph>%%
++      </message>
++      <message name="IDS_APP_UPDATES_INSTALLING" desc="Shown when Android has been asked to install an update.">
++        Installing. The browser closes when it’s done; open it again to continue.
++      </message>
++      <message name="IDS_APP_UPDATES_UP_TO_DATE" desc="Shown when there is no newer version.">
++        You have the newest version
++      </message>
++      <message name="IDS_APP_UPDATES_READY" desc="Shown when a newer version is waiting for the user.">
++        A new version is ready
++      </message>
++      <message name="IDS_APP_UPDATES_TAP_TO_INSTALL" desc="Text of the notification about a waiting update.">
++        Tap to install it
++      </message>
++      <message name="IDS_APP_UPDATES_FAILED" desc="Shown when an update could not be downloaded or checked.">
++        Couldn’t update. Tap to try again.
++      </message>
+       <!-- GOOGLE SIGN IN SITE SETTING -->
+       <message name="IDS_GOOGLE_SIGN_IN_TITLE" desc="Label for G sign-in site settings.">
+         Google Sign-In
+diff --git a/patches/chrome-android-java-AndroidManifest.xml.patch b/patches/chrome-android-java-AndroidManifest.xml.patch
+index 7aabdf3052b33c03acb50425f40dda5a971a5ac3..da4dba43774884f1c3cccdf1fd2a68d89833eba5 100644
+--- a/patches/chrome-android-java-AndroidManifest.xml.patch
++++ b/patches/chrome-android-java-AndroidManifest.xml.patch
+@@ -56,7 +56,7 @@ index d1682586580eac50b0143401b62a69802ad26085..f8499950a7cf7e9e0caeaad555f37edb
+  
+      <!-- Permission for using Android 14's credential management framework. -->
+      <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_QUERY_CANDIDATE_CREDENTIALS"/>
+-@@ -173,11 +181,14 @@ by a child template that "extends" this file.
++@@ -173,11 +181,15 @@ by a child template that "extends" this file.
+      <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
+      <uses-permission android:name="com.android.launcher.permission.INSTALL_SHORTCUT"/>
+  
+@@ -68,10 +68,11 @@ index d1682586580eac50b0143401b62a69802ad26085..f8499950a7cf7e9e0caeaad555f37edb
+      <uses-permission android:name="android.permission.USE_PINNED_WINDOWING_LAYER" />
+  
+ +    <uses-permission android:name="com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE"/>
+++    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
+      {% block extra_uses_permissions %}
+      {% endblock %}
+  
+-@@ -394,6 +405,7 @@ by a child template that "extends" this file.
++@@ -394,6 +406,7 @@ by a child template that "extends" this file.
+              <intent-filter>
+                  <action android:name="com.sec.android.airview.HOVER" />
+              </intent-filter>
+@@ -79,7 +80,7 @@ index d1682586580eac50b0143401b62a69802ad26085..f8499950a7cf7e9e0caeaad555f37edb
+              <meta-data android:name="android.app.searchable"
+                  android:resource="@xml/searchable" />
+          </activity-alias>
+-@@ -1000,6 +1012,7 @@ by a child template that "extends" this file.
++@@ -1000,6 +1013,7 @@ by a child template that "extends" this file.
+          </service>
+  
+          <!-- Quick Action Search widget -->
+@@ -87,7 +88,7 @@ index d1682586580eac50b0143401b62a69802ad26085..f8499950a7cf7e9e0caeaad555f37edb
+          <receiver
+              android:name="org.chromium.chrome.browser.quickactionsearchwidget.QuickActionSearchWidgetProvider$QuickActionSearchWidgetProviderSearch"
+              android:label="@string/quick_action_search_widget_title"
+-@@ -1030,6 +1043,8 @@ by a child template that "extends" this file.
++@@ -1030,6 +1044,8 @@ by a child template that "extends" this file.
+                  android:resource="@xml/quick_action_search_widget_dino_info" />
+          </receiver>
+  
+@@ -96,7 +97,7 @@ index d1682586580eac50b0143401b62a69802ad26085..f8499950a7cf7e9e0caeaad555f37edb
+          <!-- Bookmarks widget -->
+          <receiver android:name="com.google.android.apps.chrome.appwidget.bookmarks.BookmarkThumbnailWidgetProvider"
+              android:label="@string/bookmark_widget_title"
+-@@ -1251,7 +1266,7 @@ by a child template that "extends" this file.
++@@ -1251,7 +1267,7 @@ by a child template that "extends" this file.
+  
+          <service android:name="org.chromium.chrome.browser.media.MediaCaptureNotificationService"
+              {% if enable_screen_capture == "true" %}
+@@ -105,7 +106,7 @@ index d1682586580eac50b0143401b62a69802ad26085..f8499950a7cf7e9e0caeaad555f37edb
+              {% else %}
+              android:foregroundServiceType="camera|microphone"
+              {% endif %}
+-@@ -1344,6 +1359,7 @@ by a child template that "extends" this file.
++@@ -1344,6 +1360,7 @@ by a child template that "extends" this file.
+            </activity>
+          {% endif %}
+  
+diff --git a/rewrite/chrome/android/java/AndroidManifest.xml.yaml b/rewrite/chrome/android/java/AndroidManifest.xml.yaml
+index 58fdb261fb6529ef32531209936b37810ce0b46c..d30a846c08c073ff76109ae2aaea945a5bf8dc5c 100644
+--- a/rewrite/chrome/android/java/AndroidManifest.xml.yaml
++++ b/rewrite/chrome/android/java/AndroidManifest.xml.yaml
+@@ -101,12 +101,13 @@ substitutions:
+       Add BIND_GET_INSTALL_REFERRER_SERVICE.
+
+       Needed to receive the install referrer broadcast from the Google Play
+-      Store.
++      Store. The second permission lets this app install its own updates.
+     regex:
+       re_pattern: '^([ \t]*)(\{% block extra_uses_permissions %\})$'
+       re_flags: [MULTILINE]
+       replace: |-
+         \1<uses-permission android:name="com.google.android.finsky.permission.BIND_GET_INSTALL_REFERRER_SERVICE"/>
++        \1<uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
+         \1\2
+
+   - description: |

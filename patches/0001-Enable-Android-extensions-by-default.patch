@@ -1,0 +1,24 @@
+diff --git a/browser/brave_browser_features.cc b/browser/brave_browser_features.cc
+--- a/browser/brave_browser_features.cc
++++ b/browser/brave_browser_features.cc
+@@ -86,5 +86,5 @@
+              base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ // Enable browser extensions on Android.
+-BASE_FEATURE(kBraveAndroidExtensions, base::FEATURE_DISABLED_BY_DEFAULT);
++BASE_FEATURE(kBraveAndroidExtensions, base::FEATURE_ENABLED_BY_DEFAULT);
+ #endif  // BUILDFLAG(IS_ANDROID)
+diff --git a/browser/extensions/android/brave_extension_field_trials.cc b/browser/extensions/android/brave_extension_field_trials.cc
+--- a/browser/extensions/android/brave_extension_field_trials.cc
++++ b/browser/extensions/android/brave_extension_field_trials.cc
+@@ -13,8 +13,8 @@ void BraveRegisterFeatureOverrides(base::FeatureList* feature_list) {
+   // The FeatureList isn't initialized yet, so read the flag as about:flags
+   // passes it.
+-  if (!feature_list->IsFeatureOverriddenFromCommandLine(
++  if (feature_list->IsFeatureOverriddenFromCommandLine(
+           features::kBraveAndroidExtensions.name,
+-          base::FeatureList::OVERRIDE_ENABLE_FEATURE)) {
++          base::FeatureList::OVERRIDE_DISABLE_FEATURE)) {
+     return;
+   }
+ 

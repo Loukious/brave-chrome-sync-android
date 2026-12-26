@@ -1,0 +1,50 @@
+name: Check patches on one Brave version
+on:
+  workflow_call:
+    inputs:
+      upstream_tag:
+        description: Blank for the pinned version
+        type: string
+        default: ''
+      upstream_sha:
+        type: string
+        default: ''
+      backends:
+        description: Also check the backends that are not released
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "26.15.1"
+      - run: npm install --global pnpm@11.28.11
+      - name: Replay patches and exercise Brave's Android configuration
+        env:
+          UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+          UPSTREAM_SHA: ${{ inputs.upstream_sha }}
+        run: |
+          args=()
+          if [[ -n "$UPSTREAM_TAG" ]]; then args+=(--tag "$UPSTREAM_TAG" --commit "$UPSTREAM_SHA"); fi
+          python3 scripts/build.py check --work "$RUNNER_TEMP/android" "${args[@]}"
+      - name: Compile and exercise the Android account provider and updater
+        run: |
+          core="$RUNNER_TEMP/android/checkout/src/brave"
+          python3 tests/check_accounts.py "$RUNNER_TEMP/chromium" --download --core "$core"
+          python3 tests/check_updates.py "$core" --libs "$RUNNER_TEMP/chromium"
+      - name: Check the optional backends
+        if: inputs.backends
+        run: |
+          for backend in google-play brave; do
+            python3 scripts/build.py check --sync-backend "$backend" --work "$RUNNER_TEMP/android-$backend"
+          done
+          python3 tests/check_accounts.py "$RUNNER_TEMP/chromium" --download \
+            --core "$RUNNER_TEMP/android-google-play/checkout/src/brave"
