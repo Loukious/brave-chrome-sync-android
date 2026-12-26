@@ -19,7 +19,6 @@ jobs:
           persist-credentials: false
       - name: Check the generated workflow
         run: python3 scripts/generate_workflow.py --check
-      - run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Exercise signing, release selection, checkpoints and checkout guards
         run: |
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
