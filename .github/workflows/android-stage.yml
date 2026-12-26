@@ -23,6 +23,8 @@ on:
         type: string
         required: true
     secrets:
+      BRAVE_SERVICES_KEY:
+        required: true
       GOOGLE_API_KEY:
         required: true
       GOOGLE_DEFAULT_CLIENT_ID:
@@ -58,10 +60,10 @@ jobs:
         run: echo "BUILD_JOB_DEADLINE=$(date -u -d '+350 minutes' +%Y-%m-%dT%H:%M:%S+00:00)" >> "$GITHUB_ENV"
       - name: Check the build settings
         env:
-          SETTINGS: ${{ secrets.GOOGLE_API_KEY != '' && secrets.GOOGLE_DEFAULT_CLIENT_ID != '' && secrets.GOOGLE_DEFAULT_CLIENT_SECRET != '' }}
+          SETTINGS: ${{ secrets.BRAVE_SERVICES_KEY != '' && secrets.GOOGLE_API_KEY != '' && secrets.GOOGLE_DEFAULT_CLIENT_ID != '' && secrets.GOOGLE_DEFAULT_CLIENT_SECRET != '' }}
         run: |
           if [[ "$SETTINGS" != true ]]; then
-            echo "Add the three GOOGLE_* repository secrets. Sign-in cannot work without them."; exit 1
+            echo "Add the BRAVE_SERVICES_KEY and three GOOGLE_* repository secrets."; exit 1
           fi
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -104,6 +106,7 @@ jobs:
         env:
           UPSTREAM_TAG: ${{ inputs.upstream_tag }}
           UPSTREAM_SHA: ${{ inputs.upstream_sha }}
+          BRAVE_SERVICES_KEY: ${{ secrets.BRAVE_SERVICES_KEY }}
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
           GOOGLE_DEFAULT_CLIENT_ID: ${{ secrets.GOOGLE_DEFAULT_CLIENT_ID }}
           GOOGLE_DEFAULT_CLIENT_SECRET: ${{ secrets.GOOGLE_DEFAULT_CLIENT_SECRET }}

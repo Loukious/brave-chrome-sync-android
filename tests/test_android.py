@@ -74,18 +74,20 @@ class BackendTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             build.patch_series("other")
 
-    def test_each_backend_gets_only_its_google_settings(self):
+    def test_each_backend_gets_only_its_build_settings(self):
         with tempfile.TemporaryDirectory() as tmp:
             env = Path(tmp) / ".env"
             env.write_text("GOOGLE_DEFAULT_CLIENT_ID = id.apps.example\nGOOGLE_API_KEY=\n"
                            "GOOGLE_DEFAULT_CLIENT_SECRET=client-secret\nOTHER=x\n")
             with patch.dict(os.environ, {"GOOGLE_API_KEY": "key", "APK_STORE_PASSWORD": "private",
                                          "google_default_client_secret": "private"}):
-                self.assertEqual(build.google_settings(env, "google"), {
+                self.assertEqual(build.build_settings(env, "google"), {
                     "GOOGLE_DEFAULT_CLIENT_ID": "id.apps.example", "GOOGLE_API_KEY": "key",
                     "GOOGLE_DEFAULT_CLIENT_SECRET": "client-secret"})
-                self.assertEqual(build.google_settings(env, "google-play"), {"GOOGLE_API_KEY": "key"})
-                self.assertEqual(build.google_settings(env, "brave"), {})
+                self.assertEqual(build.build_settings(env, "google-play"), {"GOOGLE_API_KEY": "key"})
+                self.assertEqual(build.build_settings(env, "brave"), {})
+                with patch.dict(os.environ, {"BRAVE_SERVICES_KEY": "service"}):
+                    self.assertEqual(build.build_settings(env, "brave"), {"BRAVE_SERVICES_KEY": "service"})
                 # Nothing leaks into dependency downloads, which run before these are added.
                 self.assertFalse({"private", "key"} &
                                  set(build.build_env({"jobs": 1, "sync_jobs": 1}).values()))
@@ -93,7 +95,7 @@ class BackendTest(unittest.TestCase):
             with patch.dict(os.environ):
                 os.environ.pop("GOOGLE_API_KEY", None)
                 with self.assertRaisesRegex(ValueError, "Invalid GOOGLE_API_KEY"):
-                    build.google_settings(env, "google")
+                    build.build_settings(env, "google")
 
 
 class MigrationTest(unittest.TestCase):

@@ -72,6 +72,7 @@ STAGE = """\
       contents: read
       actions: write
     secrets:
+      BRAVE_SERVICES_KEY: ${{ secrets.BRAVE_SERVICES_KEY }}
       GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
       GOOGLE_DEFAULT_CLIENT_ID: ${{ secrets.GOOGLE_DEFAULT_CLIENT_ID }}
       GOOGLE_DEFAULT_CLIENT_SECRET: ${{ secrets.GOOGLE_DEFAULT_CLIENT_SECRET }}

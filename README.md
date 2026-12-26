@@ -39,19 +39,24 @@ sign-in page inside the app, and the browser then gets its tokens with the deskt
 client ID and secret. Tokens are stored encrypted with a key that stays in Android's
 Keystore. Removing the account from the phone also signs the browser out.
 
-### Google credentials
+### Google and Brave credentials
 
 Copy `.env.example` to `.env` and fill in your own values. The names match the
 Windows build:
 
 | Setting | `google` | `google-play` |
 | --- | --- | --- |
+| `BRAVE_SERVICES_KEY` | compiled in | compiled in |
 | `GOOGLE_API_KEY` | compiled in | compiled in |
 | `GOOGLE_DEFAULT_CLIENT_ID` | compiled in | not used |
 | `GOOGLE_DEFAULT_CLIENT_SECRET` | compiled in | not used |
 
 Anyone who has the APK can read the compiled-in values. Treat the client secret as
 shared with everyone you give the APK to.
+
+`BRAVE_SERVICES_KEY` is Brave's client key, which every official Brave build contains.
+Brave's servers refuse hosted extensions such as uBlock Origin without it. The `brave`
+backend uses only this one.
 
 Play services identifies an app by its package name and signing certificate
 instead. For `google-play`, register both with a Google Cloud Android client. For
@@ -86,7 +91,8 @@ What stays from Brave:
 - the Shields button, next to the address bar on websites, and its panel;
 - **Settings → Brave Shields & privacy**, which replaces Chromium's "Privacy and
   security" page and contains its settings;
-- **Extensions** in the menu and in settings;
+- **Extensions** in the menu and in settings. **Settings → Extensions** also offers the
+  Manifest V2 extensions that Brave hosts: uBlock Origin, AdGuard, NoScript and uMatrix;
 - the app icon and name, and the word "Brave" in Chromium's texts.
 
 Wallet, Rewards, VPN, News, Talk and Leo have no Chrome counterpart. A built-in
@@ -221,7 +227,7 @@ Repository secrets:
 
 | Secret | Used by |
 | --- | --- |
-| `GOOGLE_API_KEY`, `GOOGLE_DEFAULT_CLIENT_ID`, `GOOGLE_DEFAULT_CLIENT_SECRET` | the compile jobs; readable in the published APK |
+| `BRAVE_SERVICES_KEY`, `GOOGLE_API_KEY`, `GOOGLE_DEFAULT_CLIENT_ID`, `GOOGLE_DEFAULT_CLIENT_SECRET` | the compile jobs; readable in the published APK |
 | `APK_KEYSTORE_BASE64`, `APK_ALIAS`, `APK_STORE_PASSWORD` | the signing step only, in a job that runs no Brave code |
 
 Pull requests from forks cannot read them. Increase `patch_revision` in `config.json`

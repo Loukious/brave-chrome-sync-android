@@ -1,0 +1,539 @@
+diff --git a/android/java/brave-res/xml/brave_extensions_preferences.xml b/android/java/brave-res/xml/brave_extensions_preferences.xml
+index fc1f771cee56904b7b4c3148dded37a2afb3ccc8..c3290a8f2fddcd4b0d39db48aca16468d409f0c7 100644
+--- a/android/java/brave-res/xml/brave_extensions_preferences.xml
++++ b/android/java/brave-res/xml/brave_extensions_preferences.xml
+@@ -25,4 +25,8 @@
+     <PreferenceCategory
+         android:key="installed_extensions"
+         android:title="@string/brave_extensions_menu_installed_extensions" />
++
++    <PreferenceCategory
++        android:key="hosted_extensions"
++        android:title="@string/brave_hosted_extensions_title" />
+ </PreferenceScreen>
+diff --git a/android/java/org/chromium/chrome/browser/settings/BraveExtensionsPreferences.java b/android/java/org/chromium/chrome/browser/settings/BraveExtensionsPreferences.java
+index 49aa37d782641fd83c9fae82096b6a5a3d4a8257..13ab9ba6e0ae3e68069db22b3c50d6bb5e67114a 100644
+--- a/android/java/org/chromium/chrome/browser/settings/BraveExtensionsPreferences.java
++++ b/android/java/org/chromium/chrome/browser/settings/BraveExtensionsPreferences.java
+@@ -26,10 +26,12 @@ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.R;
+ import org.chromium.chrome.browser.util.TabUtils;
++import org.chromium.components.browser_ui.settings.ChromeBasePreference;
+ import org.chromium.components.browser_ui.settings.SettingsUtils;
+ import org.chromium.components.browser_ui.settings.search.BaseSearchIndexProvider;
+ import org.chromium.components.embedder_support.util.UrlConstants;
+ import org.chromium.ui.base.WindowAndroid;
++import org.chromium.ui.widget.Toast;
+
+ import java.text.Collator;
+ import java.util.ArrayList;
+@@ -44,7 +46,41 @@ public class BraveExtensionsPreferences extends BravePreferenceFragment
+     private static final String PREF_DISCOVER_EXTENSIONS = "discover_extensions";
+     private static final String PREF_MANAGE_EXTENSIONS = "manage_extensions";
+     @VisibleForTesting static final String PREF_INSTALLED_EXTENSIONS = "installed_extensions";
++    private static final String PREF_HOSTED_EXTENSIONS = "hosted_extensions";
+     private static final String EXTENSION_KEY_PREFIX = "extension_";
++    private static final String HOSTED_KEY_PREFIX = "hosted_";
++
++    /** A Manifest V2 extension on Brave's servers. The IDs are in extensions_mv2::kBraveHosted. */
++    private static class HostedExtension {
++        final String id;
++        final String name;
++        final int summary;
++
++        HostedExtension(String id, String name, int summary) {
++            this.id = id;
++            this.name = name;
++            this.summary = summary;
++        }
++    }
++
++    private static final List<HostedExtension> HOSTED_EXTENSIONS =
++            List.of(
++                    new HostedExtension(
++                            "jcokkipkhhgiakinbnnplhkdbjbgcgpe",
++                            "uBlock Origin",
++                            R.string.brave_hosted_extensions_ublock_origin),
++                    new HostedExtension(
++                            "ejoelgckfgogkoppbgkklbbjdkjdbmen",
++                            "AdGuard",
++                            R.string.brave_hosted_extensions_adguard),
++                    new HostedExtension(
++                            "bgkmgpgeempochogfoddiobpbhdfgkdi",
++                            "NoScript",
++                            R.string.brave_hosted_extensions_noscript),
++                    new HostedExtension(
++                            "fplfeajmkijmaeldaknocljmmoebdgmk",
++                            "uMatrix",
++                            R.string.brave_hosted_extensions_umatrix));
+
+     private final SettableMonotonicObservableSupplier<String> mPageTitle =
+             ObservableSuppliers.createMonotonic();
+@@ -52,6 +88,8 @@ public class BraveExtensionsPreferences extends BravePreferenceFragment
+     private final Map<String, BraveExtensionPreference> mExtensionPreferences = new HashMap<>();
+     private final Map<String, ExtensionInfo> mExtensionInfos = new HashMap<>();
+     private @Nullable ExtensionsSettingsBridge mBridge;
++    // The hosted extension being installed. Native installs one at a time.
++    private @Nullable String mInstallingId;
+     private @Nullable OneshotSupplier<WindowAndroid> mWindowAndroidSupplier;
+     // The extension the open menu is for.
+     private @Nullable String mMenuExtensionId;
+@@ -71,6 +109,7 @@ public class BraveExtensionsPreferences extends BravePreferenceFragment
+         setOpenUrlOnClick(PREF_DISCOVER_EXTENSIONS, UrlConstants.CHROME_WEBSTORE_URL);
+         setOpenUrlOnClick(PREF_MANAGE_EXTENSIONS, UrlConstants.CHROME_EXTENSIONS_URL);
+
++        addHostedExtensions();
+         mBridge = new ExtensionsSettingsBridge(getProfile(), this);
+         updateExtensions();
+     }
+@@ -160,6 +199,71 @@ public class BraveExtensionsPreferences extends BravePreferenceFragment
+             if (extensionId.equals(mMenuExtensionId)) dismissMenu();
+         }
+         category.setVisible(!extensions.isEmpty());
++        updateHostedExtensions(bridge);
++    }
++
++    private void addHostedExtensions() {
++        PreferenceCategory category = findPreference(PREF_HOSTED_EXTENSIONS);
++        if (category == null) return;
++        for (HostedExtension extension : HOSTED_EXTENSIONS) {
++            ChromeBasePreference preference =
++                    new ChromeBasePreference(getPreferenceManager().getContext());
++            preference.setKey(HOSTED_KEY_PREFIX + extension.id);
++            preference.setTitle(extension.name);
++            preference.setIcon(R.drawable.ic_browser_extensions);
++            preference.setPersistent(false);
++            preference.setOnPreferenceClickListener(
++                    p -> {
++                        installHostedExtension(extension);
++                        return true;
++                    });
++            category.addPreference(preference);
++        }
++    }
++
++    /** Offers what isn't installed. The rest is in the list of installed extensions. */
++    private void updateHostedExtensions(ExtensionsSettingsBridge bridge) {
++        PreferenceCategory category = findPreference(PREF_HOSTED_EXTENSIONS);
++        if (category == null) return;
++        boolean anyVisible = false;
++        for (HostedExtension extension : HOSTED_EXTENSIONS) {
++            Preference preference = category.findPreference(HOSTED_KEY_PREFIX + extension.id);
++            if (preference == null) continue;
++            boolean visible = !bridge.isInstalled(extension.id);
++            anyVisible |= visible;
++            preference.setVisible(visible);
++            preference.setEnabled(mInstallingId == null);
++            preference.setSummary(
++                    extension.id.equals(mInstallingId)
++                            ? R.string.brave_hosted_extensions_installing
++                            : extension.summary);
++        }
++        category.setVisible(anyVisible);
++    }
++
++    private void installHostedExtension(HostedExtension extension) {
++        ExtensionsSettingsBridge bridge = mBridge;
++        WindowAndroid window =
++                mWindowAndroidSupplier != null ? mWindowAndroidSupplier.get() : null;
++        if (bridge == null || window == null || mInstallingId != null) return;
++        mInstallingId = extension.id;
++        updateHostedExtensions(bridge);
++        bridge.installBraveHosted(
++                extension.id,
++                window,
++                failed -> {
++                    mInstallingId = null;
++                    updateHostedExtensions(bridge);
++                    if (failed) {
++                        Toast.makeText(
++                                        requireContext(),
++                                        getString(
++                                                R.string.brave_hosted_extensions_failed,
++                                                extension.name),
++                                        Toast.LENGTH_LONG)
++                                .show();
++                    }
++                });
+     }
+
+     private BraveExtensionPreference createExtensionPreference(
+diff --git a/browser/extensions/manifest_v2/brave_extensions_manifest_v2_installer.cc b/browser/extensions/manifest_v2/brave_extensions_manifest_v2_installer.cc
+index 87df238854ceff13019b0b50d7ca0591ec7d8e18..a827fc7a98dbcb1d2fb69df78edf279b5cc2d793 100644
+--- a/browser/extensions/manifest_v2/brave_extensions_manifest_v2_installer.cc
++++ b/browser/extensions/manifest_v2/brave_extensions_manifest_v2_installer.cc
+@@ -133,6 +133,25 @@ ExtensionManifestV2Installer::Create(
+       std::move(url_loader_factory), std::move(callback)));
+ }
+
++#if BUILDFLAG(IS_ANDROID)
++// static
++std::unique_ptr<ExtensionManifestV2Installer>
++ExtensionManifestV2Installer::CreateForWindow(
++    const extensions::ExtensionId& extension_id,
++    content::BrowserContext* browser_context,
++    ui::WindowAndroid* window,
++    scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
++    extensions::WebstoreInstallWithPrompt::Callback callback) {
++  CHECK(window);
++  auto installer = base::WrapUnique(new ExtensionManifestV2Installer(
++      extension_id, browser_context, nullptr, std::move(url_loader_factory),
++      std::move(callback)));
++  installer->window_ = window;
++  installer->silent_ = false;
++  return installer;
++}
++#endif
++
+ // static
+ std::unique_ptr<ExtensionManifestV2Installer>
+ ExtensionManifestV2Installer::CreateSilent(
+@@ -229,7 +248,12 @@ void ExtensionManifestV2Installer::OnCrxDownloaded(base::FilePath path) {
+         false, "Failed to download extension.",
+         extensions::webstore_install::Result::OTHER_ERROR);
+   }
+-  if (!web_contents_ && !silent_) {
++#if BUILDFLAG(IS_ANDROID)
++  const bool has_window = window_ != nullptr;
++#else
++  constexpr bool has_window = false;
++#endif
++  if (!web_contents_ && !silent_ && !has_window) {
+     return std::move(callback_).Run(
+         false, "Installation cancelled.",
+         extensions::webstore_install::Result::USER_CANCELLED);
+@@ -239,7 +263,19 @@ void ExtensionManifestV2Installer::OnCrxDownloaded(base::FilePath path) {
+   crx.path = std::move(path);
+   crx.required_format = crx_file::VerifierFormat::CRX3;
+
+-  if (!silent_) {
++#if BUILDFLAG(IS_ANDROID)
++  if (window_) {
++    crx_installer_ = extensions::CrxInstaller::Create(
++        browser_context_,
++        std::make_unique<ExtensionInstallPrompt>(
++            Profile::FromBrowserContext(browser_context_), window_.get(),
++            std::make_unique<extensions::InstallPromptData>(
++                extensions::InstallPromptData::UNSET_PROMPT_TYPE)));
++  }
++#endif
++  if (has_window) {
++    // Created above.
++  } else if (!silent_) {
+     crx_installer_ = extensions::CrxInstaller::Create(
+         browser_context_,
+         std::make_unique<ExtensionInstallPrompt>(
+diff --git a/browser/extensions/manifest_v2/brave_extensions_manifest_v2_installer.h b/browser/extensions/manifest_v2/brave_extensions_manifest_v2_installer.h
+index da04ceed199401cba716a2d16b2260fee8f12152..278383c47f42174ff16e8423aa6e12eee7edf64a 100644
+--- a/browser/extensions/manifest_v2/brave_extensions_manifest_v2_installer.h
++++ b/browser/extensions/manifest_v2/brave_extensions_manifest_v2_installer.h
+@@ -12,6 +12,7 @@
+ #include "base/memory/raw_ptr.h"
+ #include "base/memory/scoped_refptr.h"
+ #include "base/memory/weak_ptr.h"
++#include "build/build_config.h"
+ #include "chrome/browser/extensions/webstore_install_with_prompt.h"
+
+ namespace extensions {
+@@ -22,6 +23,12 @@ namespace content {
+ class WebContents;
+ }
+
++#if BUILDFLAG(IS_ANDROID)
++namespace ui {
++class WindowAndroid;
++}
++#endif
++
+ namespace network {
+ class SharedURLLoaderFactory;
+ class SimpleURLLoader;
+@@ -39,6 +46,17 @@ class ExtensionManifestV2Installer {
+       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
+       extensions::WebstoreInstallWithPrompt::Callback callback);
+
++#if BUILDFLAG(IS_ANDROID)
++  // Asks for permission over `window`, for screens that have no web contents.
++  // `window` must outlive the installer.
++  static std::unique_ptr<ExtensionManifestV2Installer> CreateForWindow(
++      const extensions::ExtensionId& extension_id,
++      content::BrowserContext* browser_context,
++      ui::WindowAndroid* window,
++      scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
++      extensions::WebstoreInstallWithPrompt::Callback callback);
++#endif
++
+   static std::unique_ptr<ExtensionManifestV2Installer> CreateSilent(
+       const extensions::ExtensionId& extension_id,
+       content::BrowserContext* browser_context,
+@@ -65,6 +83,9 @@ class ExtensionManifestV2Installer {
+   const extensions::ExtensionId extension_id_;
+   raw_ptr<content::BrowserContext> browser_context_ = nullptr;
+   base::WeakPtr<content::WebContents> web_contents_;
++#if BUILDFLAG(IS_ANDROID)
++  raw_ptr<ui::WindowAndroid> window_ = nullptr;
++#endif
+   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
+   extensions::WebstoreInstallWithPrompt::Callback callback_;
+
+diff --git a/browser/ui/android/extensions/BUILD.gn b/browser/ui/android/extensions/BUILD.gn
+index 354f2f86b8d1be96b66323c927e6843a22de8e13..7cd6fd653f8c4caeee2becf8d4305f35f3acb640 100644
+--- a/browser/ui/android/extensions/BUILD.gn
++++ b/browser/ui/android/extensions/BUILD.gn
+@@ -102,6 +102,7 @@ source_set("chromium_impl") {
+   deps = [
+     ":jni_headers",
+     "//brave/browser/extensions",
++    "//brave/browser/extensions/manifest_v2",
+     "//chrome/browser:browser_process",
+     "//chrome/browser/notifications",
+     "//chrome/browser/prefs",
+@@ -110,6 +111,7 @@ source_set("chromium_impl") {
+     "//chrome/browser/ui/android/extensions:public",
+     "//chrome/browser/ui/toolbar",
+     "//content/public/browser",
++    "//services/network/public/cpp",
+     "//skia",
+     "//third_party/blink/public/common",
+     "//third_party/jni_zero",
+diff --git a/browser/ui/android/extensions/extensions_settings_bridge.cc b/browser/ui/android/extensions/extensions_settings_bridge.cc
+index 8ba5c759f7830f234d2a6751be4f82c276766b3f..62d3773b320bf15891975f98fc6c2b0fd9a2850b 100644
+--- a/browser/ui/android/extensions/extensions_settings_bridge.cc
++++ b/browser/ui/android/extensions/extensions_settings_bridge.cc
+@@ -11,7 +11,9 @@
+ #include "base/android/callback_android.h"
+ #include "base/android/jni_android.h"
+ #include "base/functional/bind.h"
++#include "base/logging.h"
+ #include "base/task/sequenced_task_runner.h"
++#include "brave/browser/extensions/manifest_v2/brave_extensions_manifest_v2_installer.h"
+ #include "chrome/browser/extensions/extension_util.h"
+ #include "chrome/browser/prefs/incognito_mode_prefs.h"
+ #include "chrome/browser/profiles/profile.h"
+@@ -27,12 +29,14 @@
+ #include "extensions/browser/pref_names.h"
+ #include "extensions/browser/ui_util.h"
+ #include "extensions/browser/uninstall_reason.h"
++#include "extensions/common/constants.h"
+ #include "extensions/common/extension.h"
+ #include "extensions/common/extension_resource.h"
+ #include "extensions/common/extension_set.h"
+ #include "extensions/common/icons/extension_icon_set.h"
+ #include "extensions/common/manifest_handlers/icons_handler.h"
+ #include "extensions/common/manifest_handlers/options_page_info.h"
++#include "services/network/public/cpp/shared_url_loader_factory.h"
+ #include "third_party/jni_zero/jni_zero.h"
+ #include "third_party/skia/include/core/SkBitmap.h"
+ #include "ui/android/window_android.h"
+@@ -237,6 +241,46 @@ void ExtensionsSettingsBridge::Uninstall(JNIEnv* env,
+                                       UNINSTALL_SOURCE_CHROME_EXTENSIONS_PAGE);
+ }
+
++bool ExtensionsSettingsBridge::IsInstalled(JNIEnv* env,
++                                           const ExtensionId& extension_id) {
++  return GetInstalledExtension(extension_id) != nullptr;
++}
++
++void ExtensionsSettingsBridge::InstallBraveHosted(
++    JNIEnv* env,
++    const ExtensionId& extension_id,
++    ui::WindowAndroid* window,
++    const JavaRef<jobject>& callback) {
++  // The registry has shut down, another one is being installed, or unknown.
++  if (!registry_observation_.IsObserving() || installer_ || !window ||
++      !extensions_mv2::IsKnownBraveHostedExtension(extension_id)) {
++    base::android::RunBooleanCallbackAndroid(callback, true);
++    return;
++  }
++  installer_ = extensions_mv2::ExtensionManifestV2Installer::CreateForWindow(
++      extension_id, profile_, window, profile_->GetURLLoaderFactory(),
++      base::BindOnce(&ExtensionsSettingsBridge::OnBraveHostedInstalled,
++                     weak_factory_.GetWeakPtr(),
++                     ScopedJavaGlobalRef<jobject>(callback)));
++  installer_->BeginInstall();
++}
++
++void ExtensionsSettingsBridge::OnBraveHostedInstalled(
++    ScopedJavaGlobalRef<jobject> callback,
++    bool success,
++    const std::string& error,
++    webstore_install::Result result) {
++  // The installer is still running this callback.
++  base::SequencedTaskRunner::GetCurrentDefault()->DeleteSoon(
++      FROM_HERE, std::move(installer_));
++  const bool failed =
++      !success && result != webstore_install::Result::USER_CANCELLED;
++  if (failed) {
++    LOG(ERROR) << "Cannot install a Brave-hosted extension: " << error;
++  }
++  base::android::RunBooleanCallbackAndroid(callback, failed);
++}
++
+ void ExtensionsSettingsBridge::OnExtensionLoaded(
+     content::BrowserContext* browser_context,
+     const Extension* extension) {
+diff --git a/browser/ui/android/extensions/extensions_settings_bridge.h b/browser/ui/android/extensions/extensions_settings_bridge.h
+index a732827efedd527e72901442379fc776fef26ebb..d44cd5e4feac93b0473d3a32f8c848b1ed120d9f 100644
+--- a/browser/ui/android/extensions/extensions_settings_bridge.h
++++ b/browser/ui/android/extensions/extensions_settings_bridge.h
+@@ -8,6 +8,7 @@
+
+ #include <cstdint>
+ #include <memory>
++#include <string>
+ #include <vector>
+
+ #include "base/android/scoped_java_ref.h"
+@@ -18,6 +19,7 @@
+ #include "components/prefs/pref_change_registrar.h"
+ #include "extensions/browser/extension_registry.h"
+ #include "extensions/browser/extension_registry_observer.h"
++#include "extensions/browser/webstore_install_result.h"
+ #include "extensions/common/extension_id.h"
+
+ class Profile;
+@@ -26,6 +28,10 @@ namespace ui {
+ class WindowAndroid;
+ }  // namespace ui
+
++namespace extensions_mv2 {
++class ExtensionManifestV2Installer;
++}  // namespace extensions_mv2
++
+ namespace extensions {
+
+ // The native counterpart of ExtensionsSettingsBridge.java. Lists the
+@@ -71,6 +77,16 @@ class ExtensionsSettingsBridge : public ExtensionRegistryObserver,
+                  const ExtensionId& extension_id,
+                  ui::WindowAndroid* window);
+
++  // Whether the extension is installed, in any state.
++  bool IsInstalled(JNIEnv* env, const ExtensionId& extension_id);
++  // Downloads one of the Manifest V2 extensions that Brave hosts, asks for its
++  // permissions and installs it. Runs `callback` with whether that failed for
++  // another reason than the user's choice, unless this object goes away first.
++  void InstallBraveHosted(JNIEnv* env,
++                          const ExtensionId& extension_id,
++                          ui::WindowAndroid* window,
++                          const base::android::JavaRef<jobject>& callback);
++
+   // ExtensionRegistryObserver:
+   void OnExtensionLoaded(content::BrowserContext* browser_context,
+                          const Extension* extension) override;
+@@ -94,6 +110,12 @@ class ExtensionsSettingsBridge : public ExtensionRegistryObserver,
+   // Null if the registry has shut down or the extension is unknown.
+   const Extension* GetInstalledExtension(const ExtensionId& extension_id) const;
+
++  void OnBraveHostedInstalled(
++      base::android::ScopedJavaGlobalRef<jobject> callback,
++      bool success,
++      const std::string& error,
++      webstore_install::Result result);
++
+   // Coalesces registry changes, which can come in bursts.
+   void PostChanged();
+   void NotifyChanged();
+@@ -104,6 +126,7 @@ class ExtensionsSettingsBridge : public ExtensionRegistryObserver,
+       registry_observation_{this};
+   PrefChangeRegistrar pref_change_registrar_;
+   std::unique_ptr<ExtensionUninstallDialog> uninstall_dialog_;
++  std::unique_ptr<extensions_mv2::ExtensionManifestV2Installer> installer_;
+   raw_ptr<Profile> profile_;
+   base::WeakPtrFactory<ExtensionsSettingsBridge> weak_factory_{this};
+ };
+diff --git a/browser/ui/android/extensions/java/src/org/chromium/brave/browser/extensions/ExtensionsSettingsBridge.java b/browser/ui/android/extensions/java/src/org/chromium/brave/browser/extensions/ExtensionsSettingsBridge.java
+index d1a90bf038611f9fd2dd565d0537bbe4895f280c..85984e26948aa85bf8c938a7ddfe2514e957eca8 100644
+--- a/browser/ui/android/extensions/java/src/org/chromium/brave/browser/extensions/ExtensionsSettingsBridge.java
++++ b/browser/ui/android/extensions/java/src/org/chromium/brave/browser/extensions/ExtensionsSettingsBridge.java
+@@ -129,6 +129,28 @@ public class ExtensionsSettingsBridge {
+         ExtensionsSettingsBridgeJni.get().uninstall(mNative, extensionId, window);
+     }
+
++    public boolean isInstalled(String extensionId) {
++        return ExtensionsSettingsBridgeJni.get().isInstalled(mNative, extensionId);
++    }
++
++    /**
++     * Downloads a Manifest V2 extension that Brave hosts, asks for its permissions in a dialog over
++     * the window, and installs it.
++     *
++     * @param callback Gets whether it failed. The user cancelling isn't a failure.
++     */
++    public void installBraveHosted(
++            String extensionId, WindowAndroid window, Callback<Boolean> callback) {
++        ExtensionsSettingsBridgeJni.get()
++                .installBraveHosted(
++                        mNative,
++                        extensionId,
++                        window,
++                        failed -> {
++                            if (!mDestroyed) callback.onResult(failed);
++                        });
++    }
++
+     public void destroy() {
+         if (mDestroyed) return;
+         mDestroyed = true;
+@@ -174,6 +196,16 @@ public class ExtensionsSettingsBridge {
+                 JniPtr<NativeExtensionsSettingsBridge> self,
+                 @JniType("std::string") String extensionId);
+
++        boolean isInstalled(
++                JniPtr<NativeExtensionsSettingsBridge> self,
++                @JniType("std::string") String extensionId);
++
++        void installBraveHosted(
++                JniPtr<NativeExtensionsSettingsBridge> self,
++                @JniType("std::string") String extensionId,
++                @JniType("ui::WindowAndroid*") WindowAndroid window,
++                Callback<Boolean> callback);
++
+         void uninstall(
+                 JniPtr<NativeExtensionsSettingsBridge> self,
+                 @JniType("std::string") String extensionId,
+diff --git a/browser/ui/android/strings/android_brave_strings.grd b/browser/ui/android/strings/android_brave_strings.grd
+index cb44bce685972b19f129570170aa9e98388b4262..7d05fdafc7d18238078499bbe8573cc9581f8cfd 100644
+--- a/browser/ui/android/strings/android_brave_strings.grd
++++ b/browser/ui/android/strings/android_brave_strings.grd
+@@ -3781,6 +3781,27 @@ If you don't accept this request, VPN will not reconnect and your internet conne
+     <message name="IDS_BRAVE_EXTENSIONS_SETTINGS_EXPERIMENTAL_NOTE" desc="Note in the extensions settings that extension support is experimental.">
+       Extension support is still experimental. Some extensions aren't built for mobile, so they may not work as expected.
+     </message>
++    <message name="IDS_BRAVE_HOSTED_EXTENSIONS_TITLE" desc="Header of a list of Manifest V2 extensions that Brave hosts, in the extensions settings.">
++      Manifest V2 extensions from Brave
++    </message>
++    <message name="IDS_BRAVE_HOSTED_EXTENSIONS_UBLOCK_ORIGIN" desc="Summary of the uBlock Origin extension. Tapping the row installs it.">
++      Powerful content blocker with many options. Tap to install.
++    </message>
++    <message name="IDS_BRAVE_HOSTED_EXTENSIONS_ADGUARD" desc="Summary of the AdGuard extension. Tapping the row installs it.">
++      Ad blocker with parental control options. Tap to install.
++    </message>
++    <message name="IDS_BRAVE_HOSTED_EXTENSIONS_NOSCRIPT" desc="Summary of the NoScript extension. Tapping the row installs it.">
++      Lets you choose which sites may run scripts. Tap to install.
++    </message>
++    <message name="IDS_BRAVE_HOSTED_EXTENSIONS_UMATRIX" desc="Summary of the uMatrix extension. Tapping the row installs it.">
++      Point-and-click firewall for page requests. Tap to install.
++    </message>
++    <message name="IDS_BRAVE_HOSTED_EXTENSIONS_INSTALLING" desc="Summary of an extension while it downloads and installs.">
++      Installing…
++    </message>
++    <message name="IDS_BRAVE_HOSTED_EXTENSIONS_FAILED" desc="Message after an extension could not be installed.">
++      Couldn’t install <ph name="EXTENSION">%1$s<ex>uBlock Origin</ex></ph>. Check your connection and try again.
++    </message>
+     <message name="IDS_BRAVE_EXTENSIONS_SETTINGS_MORE_OPTIONS" desc="Content description of the more options button next to an extension in the extensions settings.">
+       More options for <ph name="EXTENSION_NAME">%1$s<ex>Dark Reader</ex></ph>
+     </message>
+diff --git a/build/commands/lib/buildArgs.ts b/build/commands/lib/buildArgs.ts
+index 145e3f39f36ba192f9b3ba0a815db381e6a486ee..1eb6e2a1fb748785d5d8bc491d4f2cc1a05b9d66 100644
+--- a/build/commands/lib/buildArgs.ts
++++ b/build/commands/lib/buildArgs.ts
+@@ -261,6 +261,8 @@ export function getBuildArgs(config: Config) {
+     args.brave_android_developer_options_code =
+       config.braveAndroidDeveloperOptionsCode
+     args.brave_safebrowsing_api_key = config.braveAndroidSafeBrowsingApiKey
++    // Brave's servers for filter lists and hosted extensions ask for this.
++    args.brave_services_key = process.env.BRAVE_SERVICES_KEY || undefined
+
+     args.android_aab_to_apk = config.androidAabToApk
+

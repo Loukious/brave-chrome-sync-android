@@ -150,16 +150,18 @@ def apply_series(core, files, *, base="HEAD", preview=False):
         git(core, "checkout", "--quiet", "--no-overwrite-ignore", "--detach", head)
 
 
-GOOGLE_SETTINGS = {
-    "google": ("GOOGLE_API_KEY", "GOOGLE_DEFAULT_CLIENT_ID", "GOOGLE_DEFAULT_CLIENT_SECRET"),
-    "google-play": ("GOOGLE_API_KEY",),
-    "brave": (),
+# Brave's servers refuse filter list updates and hosted extensions such as uBlock Origin without its key.
+SETTINGS = {
+    "google": ("BRAVE_SERVICES_KEY", "GOOGLE_API_KEY", "GOOGLE_DEFAULT_CLIENT_ID",
+               "GOOGLE_DEFAULT_CLIENT_SECRET"),
+    "google-play": ("BRAVE_SERVICES_KEY", "GOOGLE_API_KEY"),
+    "brave": ("BRAVE_SERVICES_KEY",),
 }
 
 
-def google_settings(path, backend):
+def build_settings(path, backend):
     """Values this backend compiles into the APK. Never evaluates the file or prints a value."""
-    names = GOOGLE_SETTINGS[backend]
+    names = SETTINGS[backend]
     values = {}
     if path.exists():
         for line in path.read_text().splitlines():
@@ -177,7 +179,7 @@ def google_settings(path, backend):
     if missing:
         print(f"Warning: {', '.join(missing)} not set; "
               + ("Google sign-in will not work in this build" if any("CLIENT" in m for m in missing)
-                 else "some Google services will not work"), flush=True)
+                 else "some Google or Brave services will not work"), flush=True)
     return values
 
 
@@ -426,7 +428,7 @@ def main():
           f"Siso: {env['SISO_LIMITS']}", flush=True)
     if preview:
         verify_chromium(core.parent, metadata["chromium"], env, offline=True)
-        google_settings(ROOT / ".env", config["sync"])
+        build_settings(ROOT / ".env", config["sync"])
         print(f"Shallow Chromium verified; {shutil.disk_usage(work).free // 2**30} GiB free; "
               f"{len(interrupted_dependencies(core.parent))} interrupted dependencies")
         print("Initialized:", (work / "initialized").exists())
@@ -447,7 +449,7 @@ def main():
         return
     # Brings Chromium in line after an Android patch changed; does nothing otherwise.
     run("pnpm", "run", "apply_patches", cwd=core, env=env)
-    env.update(google_settings(ROOT / ".env", config["sync"]))
+    env.update(build_settings(ROOT / ".env", config["sync"]))
     run("pnpm", "run", "build", *flags, cwd=core, env=env)
     output = core.parent / "out" / OUT / "apks/BraveMonoarm64.apk"
     metadata["release_tag"] = release_tag(config["tag"], config)
