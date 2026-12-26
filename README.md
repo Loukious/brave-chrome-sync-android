@@ -10,7 +10,8 @@ an unofficial build, not a Brave or Google product. The Windows counterpart is
 **Status:** installed and used on one ARM64 phone with Android 17. Google sign-in,
 sync with the Windows build (extensions and sent tabs) and "Verify it's you" for
 encrypted data worked there.
-The Discover feed and the updater are new and have not been tried on a device yet.
+Discover stories and uBlock Origin also work. The updater has not installed a published
+release on a device yet.
 Automatic builds check the signature, package and files, but do not start the browser.
 
 ## Install and update
@@ -84,7 +85,7 @@ The Google variants use Chromium's toolbar, menu, new tab page, private tab page
 first-run screens, settings, colours and icons (`patches/chrome-ui`). They use
 Chromium's neutral artwork. Google is the default search engine. The new tab page can
 show Google's Discover stories, drawn by this project's own code because Chrome's is
-not open source. The `brave` backend keeps Brave's interface.
+not open source. Sponsored stories are left out. The `brave` backend keeps Brave's interface.
 
 What stays from Brave:
 
@@ -177,7 +178,7 @@ python3 scripts/build.py check --work "$HOME/brave-check-pin"
 python3 scripts/build.py check --nightly --work "$HOME/brave-check-nightly"
 python3 tests/check_accounts.py "$HOME/brave-check-chromium" --download \
   --core "$HOME/brave-check-pin/checkout/src/brave"
-python3 tests/check_updates.py "$HOME/brave-check-pin/checkout/src/brave" \
+python3 tests/check_browser.py "$HOME/brave-check-pin/checkout/src/brave" \
   --libs "$HOME/brave-check-chromium"
 ```
 

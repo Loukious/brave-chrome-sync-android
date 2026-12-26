@@ -13,6 +13,7 @@ const spec = JSON.parse(readFileSync(new URL('../config.json', import.meta.url))
 const pkg = JSON.parse(readFileSync('package.json'))
 const backend = process.env.ANDROID_SYNC_BACKEND ?? spec.sync
 spec.package += { google: '', 'google-play': '.play', brave: '.chain' }[backend]
+process.env.BRAVE_SERVICES_KEY = 'fixture-service'
 if (backend !== 'brave') process.env.GOOGLE_API_KEY = 'fixture-key'
 if (backend === 'google') {
   process.env.GOOGLE_DEFAULT_CLIENT_ID = 'fixture.apps.googleusercontent.com'
@@ -42,6 +43,7 @@ await program
     assert.equal(args.target_cpu, 'arm64')
     assert.equal(args.target_android_output_format, 'apk')
     assert.equal(args.chrome_public_manifest_package, spec.package)
+    assert.equal(args.brave_services_key, 'fixture-service')
     if (backend !== 'brave') {
       assert.equal(args.google_api_key, 'fixture-key')
       assert.equal(args.google_default_client_id, process.env.GOOGLE_DEFAULT_CLIENT_ID)
@@ -56,7 +58,11 @@ await program
     assert.equal(args['import("//brave/infra/config/generated/defaults/android_defaults.gni")'], null)
     assert.match(readFileSync('infra/config/generated/defaults/android_defaults.gni', 'utf8'),
       /^enable_extensions_core = true$/m)
-    assert.ok(readFileSync('app/theme/brave/android/res_brave_default_base/values/channel_constants.xml',
+    // The icon set of this channel, which also names the app.
+    const icons = readFileSync('build/commands/lib/branding.js', 'utf8')
+      .match(/channel === 'development'\) \{[^}]*androidIconSet = '(\w+)'/)[1]
+    assert.equal(icons, 'res_brave')
+    assert.ok(readFileSync(`app/theme/brave/android/${icons}_base/values/channel_constants.xml`,
       'utf8').includes(`>${spec.label}</string>`))
     console.log(`Brave ${pkg.version} build configuration OK: ${spec.package} (arm64 APK)`)
   })

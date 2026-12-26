@@ -35,11 +35,11 @@ jobs:
           args=()
           if [[ -n "$UPSTREAM_TAG" ]]; then args+=(--tag "$UPSTREAM_TAG" --commit "$UPSTREAM_SHA"); fi
           python3 scripts/build.py check --work "$RUNNER_TEMP/android" "${args[@]}"
-      - name: Compile and exercise the Android account provider and updater
+      - name: Compile and exercise the Android account provider, updater and news cards
         run: |
           core="$RUNNER_TEMP/android/checkout/src/brave"
           python3 tests/check_accounts.py "$RUNNER_TEMP/chromium" --download --core "$core"
-          python3 tests/check_updates.py "$core" --libs "$RUNNER_TEMP/chromium"
+          python3 tests/check_browser.py "$core" --libs "$RUNNER_TEMP/chromium"
       - name: Check the optional backends
         if: inputs.backends
         run: |

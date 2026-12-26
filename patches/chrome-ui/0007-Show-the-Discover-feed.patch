@@ -15,10 +15,10 @@ index f51281b9bc086e778f70c44ea9d8206cdf68ad59..3d5352f0291b21b2314038d5b96b9eac
    "../../brave/android/java/org/chromium/chrome/browser/externalnav/BraveExternalNavigationHandler.java",
 diff --git a/android/java/org/chromium/chrome/browser/discover/DiscoverCard.java b/android/java/org/chromium/chrome/browser/discover/DiscoverCard.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..6fce443c2f144971561b1f47950ba9055e65f801
+index 0000000000000000000000000000000000000000..27ccf2097abc4c5dbf64f1beadd4d8b3e5e2815b
 --- /dev/null
 +++ b/android/java/org/chromium/chrome/browser/discover/DiscoverCard.java
-@@ -0,0 +1,192 @@
+@@ -0,0 +1,277 @@
 +// This Source Code Form is subject to the terms of the Mozilla Public
 +// License, v. 2.0. If a copy of the MPL was not distributed with this file,
 +// You can obtain one at https://mozilla.org/MPL/2.0/.
@@ -32,40 +32,66 @@ index 0000000000000000000000000000000000000000..6fce443c2f144971561b1f47950ba905
 +import java.nio.charset.CharacterCodingException;
 +import java.nio.charset.StandardCharsets;
 +import java.util.ArrayList;
++import java.util.Arrays;
 +import java.util.List;
 +import java.util.Locale;
++import java.util.regex.Pattern;
 +
 +/**
-+ * What one feed card says. Cards are protocol buffers of an undocumented type, so this reads their
-+ * texts and links and works out which is which, instead of relying on field numbers.
++ * What one feed card says. Cards are protocol buffers of an undocumented type: a template name and
++ * its data. This reads the data of ordinary stories by field number, and otherwise works out which
++ * text is which.
 + */
 +@NullMarked
 +final class DiscoverCard {
 +    private static final int MAX_DEPTH = 40;
++    private static final List<String> AD_MARKERS =
++            List.of(
++                    "googleadservices.com/",
++                    "googlesyndication.com/",
++                    "doubleclick.net/",
++                    "google.com/aclk",
++                    "google.com/pagead/");
++    // Template names are not translated. A length byte can precede them.
++    private static final Pattern AD_TEMPLATE = Pattern.compile("(\n.)?ad_[a-z0-9_]*\\.eml.*");
++
++    // Data of the story templates, "article_content_hero_item_...", and the fields used here.
++    private static final int STORY = 523446519;
++    private static final int STORY_CONTENT = 7;
++    private static final int IMAGE = 2;
++    private static final int TITLE = 3;
++    private static final int ICON = 4;
++    private static final int PUBLISHER = 5;
++    private static final int AGE = 6;
 +
 +    final String title;
 +    final String url;
 +    final @Nullable String imageUrl;
 +    final @Nullable String iconUrl;
 +    final @Nullable String publisher;
++    /** Time since publication, already short and translated, like "5h". */
++    final @Nullable String age;
 +
 +    private DiscoverCard(
 +            String title,
 +            String url,
 +            @Nullable String imageUrl,
 +            @Nullable String iconUrl,
-+            @Nullable String publisher) {
++            @Nullable String publisher,
++            @Nullable String age) {
 +        this.title = title;
 +        this.url = url;
 +        this.imageUrl = imageUrl;
 +        this.iconUrl = iconUrl;
 +        this.publisher = publisher;
++        this.age = age;
 +    }
 +
-+    /** Returns the card, or null if it is not a story, for example a spacer or a notice. */
++    /** Returns the card, or null if it is an ad or not a story, for example a spacer or a notice. */
 +    static @Nullable DiscoverCard parse(byte[] data) {
 +        List<String> texts = new ArrayList<>();
 +        collect(data, 0, data.length, 0, texts);
++        if (isSponsored(texts)) return null;
 +        String title = null;
 +        String url = null;
 +        String image = null;
@@ -87,14 +113,71 @@ index 0000000000000000000000000000000000000000..6fce443c2f144971561b1f47950ba905
 +                    url = text;
 +                }
 +            } else if (isSentence(text)) {
-+                if (title == null || text.length() > title.length()) title = text;
++                // Later ones are labels for screen readers and menus.
++                if (title == null) title = text;
 +            } else if (publisher == null && isName(text)) {
 +                publisher = text;
 +            }
 +        }
++        String age = null;
++        byte[] story = find(data, 0, data.length, 0);
++        byte[] content = story == null ? null : field(story, STORY_CONTENT);
++        String name = content == null ? null : string(field(content, TITLE));
++        if (content != null && name != null) {
++            title = name;
++            image = string(field(field(content, IMAGE), 1));
++            icon = string(field(field(content, ICON), 1));
++            publisher = string(field(content, PUBLISHER));
++            age = string(field(field(content, AGE), 1));
++        }
 +        return title == null || url == null
 +                ? null
-+                : new DiscoverCard(title, url, image, icon, publisher);
++                : new DiscoverCard(title, url, image, icon, publisher, age);
++    }
++
++    /** Returns the data of the story template, wherever it is nested. */
++    private static byte @Nullable [] find(byte[] data, int start, int end, int depth) {
++        Reader reader = new Reader(data, start, end);
++        while (reader.next()) {
++            if (reader.type != 2 || reader.length == 0) continue;
++            int from = reader.position - reader.length;
++            if (reader.field == STORY) return Arrays.copyOfRange(data, from, reader.position);
++            if (depth < MAX_DEPTH && isMessage(data, from, reader.position)) {
++                byte[] found = find(data, from, reader.position, depth + 1);
++                if (found != null) return found;
++            }
++        }
++        return null;
++    }
++
++    /** Returns the first field with a number, if it has a length. */
++    private static byte @Nullable [] field(byte @Nullable [] message, int number) {
++        if (message == null) return null;
++        Reader reader = new Reader(message, 0, message.length);
++        while (reader.next()) {
++            if (reader.field == number && reader.type == 2) {
++                return Arrays.copyOfRange(
++                        message, reader.position - reader.length, reader.position);
++            }
++        }
++        return null;
++    }
++
++    private static @Nullable String string(byte @Nullable [] value) {
++        return value == null || value.length == 0 ? null : text(value, 0, value.length);
++    }
++
++    /** Ads have their own templates and open through Google's ad servers. */
++    private static boolean isSponsored(List<String> texts) {
++        for (String text : texts) {
++            if (text.equals("Sponsored") || text.equals("Ad")) return true;
++            if (AD_TEMPLATE.matcher(text).matches()) return true;
++            if (!text.contains("://")) continue;
++            for (String marker : AD_MARKERS) {
++                if (text.contains(marker)) return true;
++            }
++        }
++        return false;
 +    }
 +
 +    private static String host(String url) {
@@ -161,6 +244,7 @@ index 0000000000000000000000000000000000000000..6fce443c2f144971561b1f47950ba905
 +        private final byte[] mData;
 +        private final int mEnd;
 +        int position;
++        int field;
 +        int type;
 +        int length;
 +        boolean failed;
@@ -175,6 +259,7 @@ index 0000000000000000000000000000000000000000..6fce443c2f144971561b1f47950ba905
 +            if (failed || position >= mEnd) return false;
 +            long tag = varint();
 +            type = (int) (tag & 7);
++            field = (int) (tag >>> 3);
 +            if (failed || tag >>> 3 == 0 || tag >>> 3 > 536870911) return fail();
 +            long size =
 +                    switch (type) {
@@ -347,10 +432,10 @@ index 0000000000000000000000000000000000000000..1c2f3102ddb25cae80194c62939d0c9a
 +}
 diff --git a/android/java/org/chromium/chrome/browser/discover/DiscoverListRenderer.java b/android/java/org/chromium/chrome/browser/discover/DiscoverListRenderer.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..3d453508b4b5dceec9873208c6dd20ac8a75b7bd
+index 0000000000000000000000000000000000000000..2a69b61ed8321bb539a23e72fdbda32ba3ab7a1a
 --- /dev/null
 +++ b/android/java/org/chromium/chrome/browser/discover/DiscoverListRenderer.java
-@@ -0,0 +1,286 @@
+@@ -0,0 +1,289 @@
 +// This Source Code Form is subject to the terms of the Mozilla Public
 +// License, v. 2.0. If a copy of the MPL was not distributed with this file,
 +// You can obtain one at https://mozilla.org/MPL/2.0/.
@@ -360,7 +445,6 @@ index 0000000000000000000000000000000000000000..3d453508b4b5dceec9873208c6dd20ac
 +import android.content.Context;
 +import android.graphics.Outline;
 +import android.text.TextUtils;
-+import android.util.Log;
 +import android.view.Gravity;
 +import android.view.View;
 +import android.view.ViewGroup;
@@ -394,8 +478,11 @@ index 0000000000000000000000000000000000000000..3d453508b4b5dceec9873208c6dd20ac
 +@NullMarked
 +class DiscoverListRenderer extends RecyclerView.Adapter<RecyclerView.ViewHolder>
 +        implements HybridListRenderer, ListContentManagerObserver {
-+    /** Set to VERBOSE over adb to save raw cards, for when Google changes their format. */
-+    private static final String SAMPLE_TAG = "DiscoverCards";
++    /**
++     * Create this folder in the app's external files over adb to save raw cards, for when Google
++     * changes their format. Release builds remove log level checks, so those cannot control it.
++     */
++    private static final String SAMPLE_FOLDER = "discover-samples";
 +
 +    private static final int CARD = -1;
 +
@@ -482,7 +569,9 @@ index 0000000000000000000000000000000000000000..3d453508b4b5dceec9873208c6dd20ac
 +        holder.itemView.setVisibility(card == null ? View.GONE : View.VISIBLE);
 +        if (card == null) return;
 +        holder.title.setText(card.title);
-+        holder.source.setText(card.publisher);
++        String source = card.publisher == null ? "" : card.publisher;
++        if (card.age != null) source += source.isEmpty() ? card.age : " · " + card.age;
++        holder.source.setText(source);
 +        holder.image.setVisibility(card.imageUrl == null ? View.GONE : View.VISIBLE);
 +        mImages.load(holder.image, card.imageUrl, dp(380));
 +        holder.icon.setVisibility(card.iconUrl == null ? View.GONE : View.VISIBLE);
@@ -510,12 +599,11 @@ index 0000000000000000000000000000000000000000..3d453508b4b5dceec9873208c6dd20ac
 +    }
 +
 +    private void saveSample(String kind, byte[] data) {
-+        if (!Log.isLoggable(SAMPLE_TAG, Log.VERBOSE)) return;
 +        PostTask.postTask(
 +                TaskTraits.BEST_EFFORT_MAY_BLOCK,
 +                () -> {
-+                    File folder = mContext.getExternalFilesDir("discover-samples");
-+                    if (folder == null) return;
++                    File folder = new File(mContext.getExternalFilesDir(null), SAMPLE_FOLDER);
++                    if (!folder.isDirectory()) return;
 +                    File file = new File(folder, kind + "-" + Arrays.hashCode(data) + ".bin");
 +                    try (var out = new FileOutputStream(file)) {
 +                        out.write(data);
@@ -642,7 +730,7 @@ index f02c9c23a9547171f3bd479611c9752948bed728..4e2b73735f6c9be021cca833482424e6
 --- a/browser/brave_profile_prefs.cc
 +++ b/browser/brave_profile_prefs.cc
 @@ -186,20 +186,7 @@ namespace {
- 
+
  void OverrideDefaultPrefValues(user_prefs::PrefRegistrySyncable* registry) {
  #if BUILDFLAG(IS_ANDROID)
 -  // Disable NTP suggestions.
