@@ -2,7 +2,7 @@
 
 Independent ARM64 Android build of Brave with Shields, Chromium's interface, Google
 account management and sync, and the experimental Android extension system enabled
-on first launch. The launcher label is **Brave Sync Android** and the package is
+on first launch. The launcher label is **Brave Chrome Sync** and the package is
 `io.github.loukious.bravesync`, so it can coexist with Brave and Chrome. This is
 an unofficial build, not a Brave or Google product. The Windows counterpart is
 [brave-chrome-sync](https://github.com/Loukious/brave-chrome-sync).
@@ -88,7 +88,8 @@ not open source. The `brave` backend keeps Brave's interface.
 
 What stays from Brave:
 
-- the Shields button, next to the address bar on websites, and its panel;
+- the Shields panel, opened with **⋮ → Brave Shields** on websites. On tablets it has a
+  button in the toolbar;
 - **Settings → Brave Shields & privacy**, which replaces Chromium's "Privacy and
   security" page and contains its settings;
 - **Extensions** in the menu and in settings. **Settings → Extensions** also offers the
@@ -195,8 +196,8 @@ the extension stops. Reset the flag to Default and restart. Check Shields with
 a custom filter on a test page and confirm filter-list updates separately.
 Open a private tab and confirm it loads and shows no account.
 
-Check the interface in light and dark themes: the Shields button beside the address
-bar on a website and hidden on the new tab page, the home button, the menu, settings
+Check the interface in light and dark themes: the site information button in
+the address bar, the Shields row in the menu on a website, the home button, settings
 and its search, and the first-run screens on a fresh profile.
 
 For a Google variant use a test account: add it, sync a bookmark in each

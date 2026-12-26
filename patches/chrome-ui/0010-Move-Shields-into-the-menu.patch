@@ -1,0 +1,198 @@
+diff --git a/android/java/brave-res/values/brave_ids.xml b/android/java/brave-res/values/brave_ids.xml
+index 82e5e8a2846b18dc1e53573b26ef2ce07d6dd0a7..62d3fbcc922ee7161a179b00928e30a451c04921 100644
+--- a/android/java/brave-res/values/brave_ids.xml
++++ b/android/java/brave-res/values/brave_ids.xml
+@@ -10,6 +10,7 @@
+     <item name="brave_playlist_id" type="id"/>
+     <item name="add_to_playlist_id" type="id"/>
+     <item name="brave_leo_id" type="id"/>
++    <item name="brave_shields_menu_id" type="id"/>
+     <item name="brave_news_id" type="id"/>
+     <item name="brave_customize_menu_id" type="id"/>
+     <item name="exit_id" type="id"/>
+diff --git a/android/java/org/chromium/chrome/browser/app/BraveActivity.java b/android/java/org/chromium/chrome/browser/app/BraveActivity.java
+index 98b8ea756e2deb10debd441532c153ee3963cf9a..942a4e05c831a8af53f436acfb80feaaa7ba9385 100644
+--- a/android/java/org/chromium/chrome/browser/app/BraveActivity.java
++++ b/android/java/org/chromium/chrome/browser/app/BraveActivity.java
+@@ -586,6 +586,9 @@ public abstract class BraveActivity extends ChromeActivity
+                     braveTabbedAppMenuPropertiesDelegate.buildPageActionsModelList());
+         } else if (id == R.id.brave_shred_id) {
+             shredData(currentTab);
++        } else if (id == R.id.brave_shields_menu_id) {
++            BraveToolbarLayoutImpl layout = getBraveToolbarLayout();
++            if (layout != null) layout.showShieldsMenu();
+         } else if (id == R.id.brave_extensions_menu_id) {
+             openExtensionsMenu();
+         } else if (id == R.id.brave_pinned_extension_menu_id) {
+diff --git a/android/java/org/chromium/chrome/browser/tabbed_mode/BraveTabbedAppMenuPropertiesDelegate.java b/android/java/org/chromium/chrome/browser/tabbed_mode/BraveTabbedAppMenuPropertiesDelegate.java
+index 03406e924b081fa607f408482976efdc32faa207..4b022a87613a8983ea1d3512532312877e307166 100644
+--- a/android/java/org/chromium/chrome/browser/tabbed_mode/BraveTabbedAppMenuPropertiesDelegate.java
++++ b/android/java/org/chromium/chrome/browser/tabbed_mode/BraveTabbedAppMenuPropertiesDelegate.java
+@@ -71,7 +71,6 @@ import org.chromium.chrome.browser.ui.appmenu.AppMenuItemProperties;
+ import org.chromium.chrome.browser.ui.bottombar.BottomBarConfigUtils;
+ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+ import org.chromium.chrome.browser.ui.side_ui.SideUiStateProvider;
+-import org.chromium.chrome.browser.util.BrowserUiUtils;
+ import org.chromium.chrome.browser.vpn.utils.BraveVpnPrefUtils;
+ import org.chromium.chrome.browser.vpn.utils.BraveVpnProfileUtils;
+ import org.chromium.chrome.browser.vpn.utils.BraveVpnUtils;
+@@ -362,13 +361,9 @@ public class BraveTabbedAppMenuPropertiesDelegate extends TabbedAppMenuPropertie
+
+     @Override
+     protected boolean shouldShowPageInfoItem() {
+-        if (!super.shouldShowPageInfoItem()) {
+-            return false;
+-        }
+-
+-        // Show the page info item only when the address bar has no
+-        // page info button.
+-        return BrowserUiUtils.isPageInfoMovedToAppMenu(mContext);
++        // Upstream shows this row only when the address bar has no such button. Show both.
++        Tab tab = mActivityTabProvider.get();
++        return tab != null && !UrlUtilities.isNtpUrl(tab.getUrl());
+     }
+
+     /**
+@@ -421,19 +416,30 @@ public class BraveTabbedAppMenuPropertiesDelegate extends TabbedAppMenuPropertie
+     }
+
+     private void populateBravePageModeMenu(MVCListAdapter.ModelList modelList) {
+-        if (BraveCustomizeMenuItems.shouldShowBraveExtensionsItem(mIsTablet)) {
++        boolean showExtensions = BraveCustomizeMenuItems.shouldShowBraveExtensionsItem(mIsTablet);
++        // Tablets have the button in the toolbar.
++        boolean showShields =
++                !mIsTablet && BraveToolbarLayoutImpl.canShowShields(mActivityTabProvider.get());
++        if (showExtensions || showShields) {
+             // Recent tabs is followed by a divider, so adding another one before the item wraps it
+             // into its own section.
+             List<Integer> previousItemIds =
+                     Arrays.asList(R.id.recent_tabs_menu_id, R.id.all_bookmarks_menu_id);
+-            addMenuItemAfter(modelList, buildBraveExtensionsItem(), previousItemIds);
++            // Each one goes right after the previous items, so the last one added comes first.
++            if (showExtensions) {
++                addMenuItemAfter(modelList, buildBraveExtensionsItem(), previousItemIds);
++            }
++            if (showShields) {
++                addMenuItemAfter(modelList, buildBraveShieldsItem(), previousItemIds);
++            }
+             addMenuItemAfter(
+                     modelList,
+                     new MVCListAdapter.ListItem(
+                             AppMenuItemType.DIVIDER,
+                             AppMenuItemUtils.buildModelForDivider(R.id.divider_line_id)),
+                     previousItemIds);
+-            addPinnedExtensionItems(modelList);
++            // Pinned extensions are left out: with a few of them, Share and the other page actions
++            // end up below the visible part of the menu. The Extensions item lists them all.
+         }
+     }
+
+@@ -591,6 +597,23 @@ public class BraveTabbedAppMenuPropertiesDelegate extends TabbedAppMenuPropertie
+                         isMenuIconAtStart()));
+     }
+
++    private MVCListAdapter.ListItem buildBraveShieldsItem() {
++        PropertyModel model =
++                AppMenuItemUtils.populateBaseModelForTextItem(
++                                new PropertyModel.Builder(AppMenuItemProperties.ALL_KEYS),
++                                mAppMenuItemTheme,
++                                R.id.brave_shields_menu_id,
++                                isMenuIconAtStart())
++                        .with(
++                                AppMenuItemProperties.TITLE,
++                                mContext.getString(R.string.brave_shields_menu_title))
++                        .with(
++                                AppMenuItemProperties.ICON,
++                                AppCompatResources.getDrawable(mContext, R.drawable.ic_shield_done))
++                        .build();
++        return new MVCListAdapter.ListItem(AppMenuHandler.AppMenuItemType.STANDARD, model);
++    }
++
+     private MVCListAdapter.ListItem buildBraveExtensionsItem() {
+         PropertyModel model =
+                 AppMenuItemUtils.populateBaseModelForTextItem(
+diff --git a/android/java/org/chromium/chrome/browser/toolbar/top/BraveToolbarLayoutImpl.java b/android/java/org/chromium/chrome/browser/toolbar/top/BraveToolbarLayoutImpl.java
+index 0724b2d0e01b5984956e4a97f9f9aa7f60198ffd..f13e2904a30f79a30cdbe3a98b78f7ba74b6d160 100644
+--- a/android/java/org/chromium/chrome/browser/toolbar/top/BraveToolbarLayoutImpl.java
++++ b/android/java/org/chromium/chrome/browser/toolbar/top/BraveToolbarLayoutImpl.java
+@@ -1183,7 +1183,14 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
+                                                 .getRewardsOnboardingIconInvisibleTiming()));
+     }
+
+-    private void showShieldsMenu() {
++    /** Whether the Shields panel has settings for this page. */
++    public static boolean canShowShields(@Nullable Tab tab) {
++        return tab != null
++                && tab.getWebContents() != null
++                && UrlUtilities.isHttpOrHttps(tab.getUrl());
++    }
++
++    public void showShieldsMenu() {
+         Tab currentTab = getToolbarDataProvider().getTab();
+         if (currentTab == null) {
+             return;
+@@ -1300,9 +1307,8 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
+
+         if (mShieldsLayout != null
+                 && BraveReflectionUtil.equalTypes(this.getClass(), ToolbarPhone.class)) {
+-            // Chromium's new tab page has no address bar on phones, and nothing to shield.
+-            boolean isNtp = tab != null && UrlUtilities.isNtpUrl(tab.getUrl());
+-            mShieldsLayout.setVisibility(isNtp ? View.GONE : View.VISIBLE);
++            // Phones have a Shields row in the app menu instead, so the toolbar is Chromium's.
++            mShieldsLayout.setVisibility(View.GONE);
+         }
+
+         if (tab == null) {
+diff --git a/browser/ui/android/strings/android_brave_strings.grd b/browser/ui/android/strings/android_brave_strings.grd
+index 70a9dd613c5f3f45d900c2044b88c0ee615644e6..a19ea6c334dc1d8f6ea5ef483b0096ce33728f94 100644
+--- a/browser/ui/android/strings/android_brave_strings.grd
++++ b/browser/ui/android/strings/android_brave_strings.grd
+@@ -267,6 +267,9 @@ This file contains all "about" strings.  It is set to NOT be translated, in tran
+       <message name="IDS_TURN_ON_BRAVE_NOTIFICATIONS" desc="Text for button Turn on Brave notifications">
+         Turn on Brave notifications
+       </message>
++      <message name="IDS_BRAVE_SHIELDS_MENU_TITLE" desc="Item in the app menu that opens the Shields panel for the current site.">
++        Brave Shields
++      </message>
+       <message name="IDS_ACCESSIBILITY_TOOLBAR_BTN_BRAVE_SHIELDS" desc="Content description for the button that is enable, disable Brave Shields.">
+         Enable/Disable Brave Shields
+       </message>
+diff --git a/patches/chrome-browser-util-android-java-src-org-chromium-chrome-browser-util-BrowserUiUtils.java.patch b/patches/chrome-browser-util-android-java-src-org-chromium-chrome-browser-util-BrowserUiUtils.java.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..db21d1dcfed5e4d1119887f84f5b1502ded671f4
+--- /dev/null
++++ b/patches/chrome-browser-util-android-java-src-org-chromium-chrome-browser-util-BrowserUiUtils.java.patch
+@@ -0,0 +1,14 @@
++diff --git a/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/BrowserUiUtils.java b/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/BrowserUiUtils.java
++index 45517ad429efe5ca42bc1aec9f317142feb1919a..ec08bd36b5e03dce71f515697daf87995f6fa9d0 100644
++--- a/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/BrowserUiUtils.java
+++++ b/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/BrowserUiUtils.java
++@@ -163,8 +163,7 @@ public class BrowserUiUtils {
++      * @return Whether the page info item should be moved to the app menu.
++      */
++     public static boolean isPageInfoMovedToAppMenu(Context context) {
++-        return ChromeFeatureList.sAndroidPageInfoAsAppMenuItem.isEnabled()
++-                && !DeviceFormFactor.isNonMultiDisplayContextOnTablet(context);
+++        return false;
++     }
++
++     /**
+diff --git a/rewrite/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/BrowserUiUtils.java.yaml b/rewrite/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/BrowserUiUtils.java.yaml
+new file mode 100644
+index 0000000000000000000000000000000000000000..40c045e523d617eefe28b6d26798ac9abc909dfb
+--- /dev/null
++++ b/rewrite/chrome/browser/util/android/java/src/org/chromium/chrome/browser/util/BrowserUiUtils.java.yaml
+@@ -0,0 +1,13 @@
++# Copyright (c) 2026 The Brave Authors. All rights reserved.
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this file,
++# You can obtain one at https://mozilla.org/MPL/2.0/.
++
++substitutions:
++  - description: |
++      Keep the site information button in the address bar on phones.
++
++      Upstream moves it to the app menu and shows it for insecure pages only.
++    regex:
++      re_pattern: 'return ChromeFeatureList\.sAndroidPageInfoAsAppMenuItem\.isEnabled\(\)\s*&& !DeviceFormFactor\.isNonMultiDisplayContextOnTablet\(context\);'
++      replace: 'return false;'

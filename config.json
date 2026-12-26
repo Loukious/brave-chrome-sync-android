@@ -3,7 +3,7 @@
   "commit": "c5babb6c1cea93144b4f145b322a8925f4ef779a",
   "chromium": "160.0.8195.60",
   "package": "io.github.loukious.bravesync",
-  "label": "Brave Sync Android",
+  "label": "Brave Chrome Sync",
   "patch_revision": 1,
   "signer_sha256": "73f4cb9c01c7c62fbd4a64b677861398ae46eae63839e28324d802791ce08c11",
   "build_stages": 8,

@@ -1,11 +1,27 @@
-diff --git a/app/theme/brave/android/res_brave_default_base/values/channel_constants.xml b/app/theme/brave/android/res_brave_default_base/values/channel_constants.xml
---- a/app/theme/brave/android/res_brave_default_base/values/channel_constants.xml
-+++ b/app/theme/brave/android/res_brave_default_base/values/channel_constants.xml
-@@ -6,6 +6,6 @@
+diff --git a/app/theme/brave/android/res_brave_base/values/channel_constants.xml b/app/theme/brave/android/res_brave_base/values/channel_constants.xml
+index 4759d6a86..3b04db661 100644
+--- a/app/theme/brave/android/res_brave_base/values/channel_constants.xml
++++ b/app/theme/brave/android/res_brave_base/values/channel_constants.xml
+@@ -5,7 +5,7 @@
+ 
  <resources xmlns:android="http://schemas.android.com/apk/res/android">
      <!-- The application name displayed to the user. -->
--    <string name="app_name" translatable="false">Brave - Debug</string>
-+    <string name="app_name" translatable="false">Brave Sync Android</string>
+-    <string name="app_name" translatable="false">Brave</string>
++    <string name="app_name" translatable="false">Brave Chrome Sync</string>
      <string name="bookmark_widget_title" translatable="false">Brave bookmarks</string>
      <string name="search_widget_title" translatable="false">Brave search</string>
      <string name="quick_action_search_widget_title" translatable="false">Brave quick action search</string>
+diff --git a/build/commands/lib/branding.js b/build/commands/lib/branding.js
+index d8d273237..1d0a1b4b0 100644
+--- a/build/commands/lib/branding.js
++++ b/build/commands/lib/branding.js
+@@ -500,7 +500,8 @@ const update = () => {
+ 
+     let androidIconSet = ''
+     if (config.channel === 'development') {
+-      androidIconSet = 'res_brave_default'
++      // The release icon. The other one is grey and marks development builds.
++      androidIconSet = 'res_brave'
+     } else if (config.channel === '') {
+       androidIconSet = 'res_brave'
+     } else if (config.channel === 'beta') {
