@@ -1,6 +1,7 @@
 """Sign the locally compiled browser and verify the installable artifact."""
 import argparse
 from datetime import datetime, timezone
+import gzip
 import hashlib
 import json
 import os
@@ -86,6 +87,15 @@ def collect(source, folder, config, metadata, core):
          "pipeline_commit": os.environ.get("GITHUB_SHA", "local")}, indent=2) + "\n")
 
 
+def compress(apk):
+    """Installed browsers download this instead: Android wants the APK's code uncompressed."""
+    target = apk.with_name(apk.name + ".gz")
+    with apk.open("rb") as source, target.open("wb") as raw, \
+            gzip.GzipFile(filename="", mode="wb", fileobj=raw, compresslevel=9, mtime=0) as packed:
+        shutil.copyfileobj(source, packed, 1024 * 1024)
+    return target
+
+
 def sign(folder, dist, config, *, release=False):
     """Sign the collected APK. A release must use the key that installed browsers expect."""
     metadata = json.loads((folder / METADATA).read_text())
@@ -125,10 +135,12 @@ def sign(folder, dist, config, *, release=False):
         manifest.write_text(json.dumps({**metadata, **result, "signing": signing}, indent=2) + "\n")
         license_file = stage / "LICENSE"
         shutil.copyfile(Path(__file__).resolve().parents[1] / "LICENSE", license_file)
-        files = (apk, source, manifest, license_file)
+        files = [apk, source, manifest, license_file]
+        if release:
+            files.append(compress(apk))
         sums = stage / "SHA256SUMS"
         sums.write_text("".join(f"{sha256(p)}  {p.name}\n" for p in files))
-        for old in dist.glob("brave-*-arm64.apk"):
+        for old in dist.glob("brave-*-arm64.apk*"):
             old.unlink()  # The previous build. SHA256SUMS describes just one.
         for path in (*files, sums):
             path.replace(dist / path.name)

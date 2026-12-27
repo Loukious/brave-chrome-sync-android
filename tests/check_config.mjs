@@ -49,7 +49,9 @@ await program
       assert.equal(args.google_default_client_id, process.env.GOOGLE_DEFAULT_CLIENT_ID)
       assert.equal(args.google_default_client_secret, process.env.GOOGLE_DEFAULT_CLIENT_SECRET)
     }
-    assert.equal(args.is_official_build, false)
+    assert.equal(args.is_official_build, true)
+    assert.equal(args.require_brave_service_keys, false)
+    assert.equal(args.chrome_pgo_phase, 2)
     assert.equal(args.skip_signing, true)
     assert.equal(args.is_component_build, false)
     assert.equal(args.is_debug, false)

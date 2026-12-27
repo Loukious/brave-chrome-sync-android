@@ -48,7 +48,7 @@ index c4d66cebc52eeeb598e13b747dd41466e98fe64c..0771374e97dfc5e82e7e18ec50db680a
 +        android:title="@string/app_updates_title"/>
  </PreferenceScreen>
 diff --git a/android/java/org/chromium/chrome/browser/app/BraveActivity.java b/android/java/org/chromium/chrome/browser/app/BraveActivity.java
-index 98b8ea756e2deb10debd441532c153ee3963cf9a..6bb187acc4bf0ad29fbc601a79e0f1defd9555f2 100644
+index 942a4e05c831a8af53f436acfb80feaaa7ba9385..3d802fd92629ff4d255dc0c63950218b0263fe50 100644
 --- a/android/java/org/chromium/chrome/browser/app/BraveActivity.java
 +++ b/android/java/org/chromium/chrome/browser/app/BraveActivity.java
 @@ -217,6 +217,7 @@ import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
@@ -59,7 +59,7 @@ index 98b8ea756e2deb10debd441532c153ee3963cf9a..6bb187acc4bf0ad29fbc601a79e0f1de
  import org.chromium.chrome.browser.util.BraveDbUtil;
  import org.chromium.chrome.browser.util.KeyboardVisibilityHelper;
  import org.chromium.chrome.browser.util.LiveDataUtil;
-@@ -1302,6 +1303,10 @@ public abstract class BraveActivity extends ChromeActivity
+@@ -1305,6 +1306,10 @@ public abstract class BraveActivity extends ChromeActivity
 
          super.finishNativeInitialization();
 
@@ -72,10 +72,10 @@ index 98b8ea756e2deb10debd441532c153ee3963cf9a..6bb187acc4bf0ad29fbc601a79e0f1de
          String countryCode = Locale.getDefault().getCountry();
 diff --git a/android/java/org/chromium/chrome/browser/updates/AppRelease.java b/android/java/org/chromium/chrome/browser/updates/AppRelease.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..7d8830a34ec19fcd787abb773dc61ec83827d157
+index 0000000000000000000000000000000000000000..1e788a7a8530427d27beb822fb0b406f4e690b1b
 --- /dev/null
 +++ b/android/java/org/chromium/chrome/browser/updates/AppRelease.java
-@@ -0,0 +1,155 @@
+@@ -0,0 +1,183 @@
 +// This Source Code Form is subject to the terms of the Mozilla Public
 +// License, v. 2.0. If a copy of the MPL was not distributed with this file,
 +// You can obtain one at https://mozilla.org/MPL/2.0/.
@@ -106,18 +106,28 @@ index 0000000000000000000000000000000000000000..7d8830a34ec19fcd787abb773dc61ec8
 +
 +    final String tag;
 +    final Instant time;
-+    final String apkUrl;
 +    final String sumsUrl;
++    /** The file to download: the APK, or a smaller gzip of it if the release has one. */
++    final String url;
++
++    final boolean compressed;
 +    final String digest;
 +    final long size;
 +    private final long[] mOrder = new long[4];
 +
 +    private AppRelease(
-+            String tag, Instant time, String apkUrl, String sumsUrl, String digest, long size) {
++            String tag,
++            Instant time,
++            String sumsUrl,
++            String url,
++            boolean compressed,
++            String digest,
++            long size) {
 +        this.tag = tag;
 +        this.time = time;
-+        this.apkUrl = apkUrl;
 +        this.sumsUrl = sumsUrl;
++        this.url = url;
++        this.compressed = compressed;
 +        this.digest = digest;
 +        this.size = size;
 +        Matcher match = TAG.matcher(tag);
@@ -134,6 +144,7 @@ index 0000000000000000000000000000000000000000..7d8830a34ec19fcd787abb773dc61ec8
 +                    Instant.parse(identity.getString("built_at")),
 +                    "",
 +                    "",
++                    false,
 +                    "",
 +                    0);
 +        } catch (JSONException | DateTimeParseException | IllegalArgumentException e) {
@@ -147,6 +158,10 @@ index 0000000000000000000000000000000000000000..7d8830a34ec19fcd787abb773dc61ec8
 +
 +    String fileName() {
 +        return "brave-chrome-sync-" + tag + "-android-arm64.apk";
++    }
++
++    String downloadName() {
++        return compressed ? fileName() + ".gz" : fileName();
 +    }
 +
 +    /** Orders by Brave version, then patch revision. Rebuilds of both are ordered by time. */
@@ -187,8 +202,9 @@ index 0000000000000000000000000000000000000000..7d8830a34ec19fcd787abb773dc61ec8
 +            String tag = json.getString("tag_name");
 +            String base = "https://github.com/" + REPOSITORY + "/releases/download/" + tag + "/";
 +            AppRelease named =
-+                    new AppRelease(tag, Instant.parse(json.getString("published_at")), "", "", "", 0);
-+            String apk = "";
++                    new AppRelease(tag, Instant.parse(json.getString("published_at")), "", "", false, "", 0);
++            String file = "";
++            boolean compressed = false;
 +            String sums = "";
 +            String digest = "";
 +            long size = 0;
@@ -199,44 +215,56 @@ index 0000000000000000000000000000000000000000..7d8830a34ec19fcd787abb773dc61ec8
 +                String url = asset.getString("browser_download_url");
 +                // Never follow a link to somebody else's file.
 +                if (!url.equals(base + name)) continue;
-+                if (name.equals(named.fileName())) {
-+                    apk = url;
++                boolean gzip = name.equals(named.fileName() + ".gz");
++                if (gzip || (name.equals(named.fileName()) && !compressed)) {
++                    file = url;
++                    compressed = gzip;
 +                    size = asset.getLong("size");
 +                    digest = asset.isNull("digest") ? "" : asset.optString("digest");
 +                } else if (name.equals(SUMS)) {
 +                    sums = url;
 +                }
 +            }
-+            if (apk.isEmpty() || sums.isEmpty() || size <= 0) return null;
-+            return new AppRelease(tag, named.time, apk, sums, digest, size);
++            if (file.isEmpty() || sums.isEmpty() || size <= 0) return null;
++            return new AppRelease(tag, named.time, sums, file, compressed, digest, size);
 +        } catch (JSONException | DateTimeParseException | IllegalArgumentException e) {
 +            return null;
 +        }
 +    }
 +
++    /** Returns the SHA-256 of the APK from the checksum file, or null if it is missing. */
++    @Nullable String apkHash(String sums) {
++        return compressed ? listed(sums, fileName()) : downloadHash(sums);
++    }
++
 +    /**
-+     * @return The SHA-256 that both the checksum file and, when present, GitHub give for the APK,
-+     *     or null if it is missing or they disagree.
++     * @return The SHA-256 that both the checksum file and, when present, GitHub give for the
++     *     download, or null if it is missing or they disagree.
 +     */
-+    @Nullable String expectedHash(String sums) {
-+        String hash = null;
-+        for (String line : sums.split("\n")) {
-+            String[] parts = line.trim().split("  ", 2);
-+            if (parts.length != 2 || !parts[1].equals(fileName())) continue;
-+            if (hash != null || !parts[0].matches("[0-9a-f]{64}")) return null;
-+            hash = parts[0];
-+        }
++    @Nullable String downloadHash(String sums) {
++        String hash = listed(sums, downloadName());
 +        if (hash == null) return null;
 +        String claimed = digest.toLowerCase(Locale.ROOT);
 +        return claimed.isEmpty() || claimed.equals("sha256:" + hash) ? hash : null;
 +    }
++
++    private static @Nullable String listed(String sums, String name) {
++        String hash = null;
++        for (String line : sums.split("\n")) {
++            String[] parts = line.trim().split("  ", 2);
++            if (parts.length != 2 || !parts[1].equals(name)) continue;
++            if (hash != null || !parts[0].matches("[0-9a-f]{64}")) return null;
++            hash = parts[0];
++        }
++        return hash;
++    }
 +}
 diff --git a/android/java/org/chromium/chrome/browser/updates/AppUpdater.java b/android/java/org/chromium/chrome/browser/updates/AppUpdater.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..a403cad1a41646a779b9765cd9d9a9e83eff9140
+index 0000000000000000000000000000000000000000..9faee0220dccc6441110d1b2876831066f9b6feb
 --- /dev/null
 +++ b/android/java/org/chromium/chrome/browser/updates/AppUpdater.java
-@@ -0,0 +1,305 @@
+@@ -0,0 +1,323 @@
 +// This Source Code Form is subject to the terms of the Mozilla Public
 +// License, v. 2.0. If a copy of the MPL was not distributed with this file,
 +// You can obtain one at https://mozilla.org/MPL/2.0/.
@@ -278,6 +306,7 @@ index 0000000000000000000000000000000000000000..a403cad1a41646a779b9765cd9d9a9e8
 +import java.util.Arrays;
 +import java.util.HashSet;
 +import java.util.Set;
++import java.util.zip.GZIPInputStream;
 +
 +/**
 + * Updates this browser from its own GitHub releases. Android accepts an update only if it has the
@@ -344,12 +373,19 @@ index 0000000000000000000000000000000000000000..a403cad1a41646a779b9765cd9d9a9e8
 +                    return Result.UP_TO_DATE;
 +                }
 +                File apk = new File(folder(), release.fileName());
-+                String hash = release.expectedHash(text(release.sumsUrl, "*/*"));
-+                if (hash == null) throw new IOException("Published checksums do not agree");
++                String sums = text(release.sumsUrl, "*/*");
++                String hash = release.apkHash(sums);
++                String downloadHash = release.downloadHash(sums);
++                if (hash == null || downloadHash == null) throw new IOException("Published checksums do not agree");
 +                clean(apk);
 +                if (!hash.equals(sha256(apk))) {
 +                    if (!requested && isMetered()) return Result.AVAILABLE;
-+                    download(release, apk, progress);
++                    File file = new File(folder(), release.downloadName());
++                    if (!downloadHash.equals(sha256(file))) download(release, file, progress);
++                    if (release.compressed && downloadHash.equals(sha256(file))) {
++                        unpack(file, apk);
++                    }
++                    if (release.compressed) file.delete();
 +                    if (!hash.equals(sha256(apk))) {
 +                        apk.delete();
 +                        throw new IOException("Downloaded file does not match its checksum");
@@ -433,7 +469,7 @@ index 0000000000000000000000000000000000000000..a403cad1a41646a779b9765cd9d9a9e8
 +            partial.delete();
 +            offset = 0;
 +        }
-+        HttpURLConnection connection = open(release.apkUrl, offset, "*/*");
++        HttpURLConnection connection = open(release.url, offset, "*/*");
 +        try (InputStream in = connection.getInputStream()) {
 +            int status = connection.getResponseCode();
 +            if (status == HttpURLConnection.HTTP_OK) {
@@ -458,6 +494,16 @@ index 0000000000000000000000000000000000000000..a403cad1a41646a779b9765cd9d9a9e8
 +        }
 +        if (offset != release.size) throw new IOException("Download was interrupted");
 +        if (!partial.renameTo(target)) throw new IOException("Cannot keep the download");
++    }
++
++    /** The caller has checked the file, and checks the result. */
++    private static void unpack(File file, File target) throws IOException {
++        File partial = new File(target.getPath() + ".unpacked");
++        try (InputStream in = new GZIPInputStream(new FileInputStream(file), 256 * 1024);
++                OutputStream out = new FileOutputStream(partial)) {
++            FileUtils.copyStream(in, out);
++        }
++        if (!partial.renameTo(target)) throw new IOException("Cannot keep the update");
 +    }
 +
 +    private static String sha256(File file) throws IOException, GeneralSecurityException {
@@ -813,10 +859,10 @@ index 0000000000000000000000000000000000000000..6e409055bedcc3dbe30c2541bbd8b089
 +    }
 +}
 diff --git a/browser/ui/android/strings/android_brave_strings.grd b/browser/ui/android/strings/android_brave_strings.grd
-index 1761673c7df2e5f270b77ea81a0a8b876d56952a..bbb4a540ab7714eeaeedd554917d0a8ef2fc6114 100644
+index a19ea6c334dc1d8f6ea5ef483b0096ce33728f94..037137d8518a743a0f0468f94b23d756ce4eb191 100644
 --- a/browser/ui/android/strings/android_brave_strings.grd
 +++ b/browser/ui/android/strings/android_brave_strings.grd
-@@ -781,6 +781,33 @@ This file contains all "about" strings.  It is set to NOT be translated, in tran
+@@ -784,6 +784,33 @@ This file contains all "about" strings.  It is set to NOT be translated, in tran
        <message name="IDS_GOOGLE_SIGNIN_OTHER_ACCOUNT" desc="Shown when the user signs in again with an account other than the expected one.">
          You signed in with a different account
        </message>

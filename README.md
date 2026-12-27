@@ -141,6 +141,11 @@ For the prepared WSL machine, `bash scripts/build-wsl.sh` uses the existing
 building anything; `init` fetches dependencies only.
 It appends to `~/brave-android/build.log`. See [WSL volume notes](docs/WSL.md).
 
+The browser is compiled like an official release: optimized as a whole, with Chromium's
+usage profile for ARM64 phones. The final link is memory-hungry; GitHub runners get 24 GB of swap
+for it. Only English is packaged (`patches/0012-…`); websites and translation of pages
+are not affected.
+
 ## Signing and installation
 
 The `Static` non-component configuration builds `BraveMonoarm64.apk` with

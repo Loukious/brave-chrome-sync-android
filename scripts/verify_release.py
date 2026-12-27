@@ -1,5 +1,7 @@
 """Check the signed files against what this run was asked to build, and write the release notes."""
 import argparse
+import gzip
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -22,12 +24,15 @@ def verify(folder, config, release_tag, commit):
     apk = f"brave-chrome-sync-{release_tag}-android-arm64.apk"
     sums = [line.split("  ", 1) for line in (folder / "SHA256SUMS").read_text().splitlines()]
     names = [name for _, name in sums]
-    if (sorted(names) != sorted({apk, "patched-brave-core.tar.gz", METADATA, "LICENSE"})
+    if (sorted(names) != sorted({apk, apk + ".gz", "patched-brave-core.tar.gz", METADATA, "LICENSE"})
             or {p.name for p in folder.iterdir()} != {*names, "SHA256SUMS"}):
         raise ValueError("Missing or unexpected release files")
     for digest, name in sums:
         if sha256(folder / name) != digest:
             raise ValueError(f"Checksum mismatch: {name}")
+    with gzip.open(folder / (apk + ".gz")) as packed:
+        if hashlib.file_digest(packed, "sha256").hexdigest() != metadata["sha256"]:
+            raise ValueError("The compressed update is not the same app")
     with zipfile.ZipFile(folder / apk) as archive:
         identity = json.loads(archive.read(IDENTITY))
     if identity != {"release_tag": release_tag, "built_at": metadata["built_at"]}:
@@ -39,7 +44,8 @@ def notes(metadata, repository):
     return f"""\
 ARM64 build for Android 10 and newer, based on Brave **{metadata['tag']}** (Chromium {metadata['chromium']}).
 
-**First installation:** download the `.apk` file and open it on the phone.
+**First installation:** download the `.apk` file and open it on the phone. The `.apk.gz` file is the
+same app, compressed for automatic updates. The browser's own texts are in English only.
 
 **Updates:** the browser looks for a new release every six hours, downloads it on Wi-Fi and installs it
 while the browser is not in use. **Settings → App updates** does it right away.

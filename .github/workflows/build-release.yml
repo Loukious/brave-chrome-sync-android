@@ -205,8 +205,76 @@ jobs:
       stage: 8
       from_stage: 7
       finished: ${{ needs.build-7.outputs.finished }}
-  release:
+  build-9:
     needs: [detect, build-8]
+    uses: ./.github/workflows/android-stage.yml
+    permissions:
+      contents: read
+      actions: write
+    secrets:
+      BRAVE_SERVICES_KEY: ${{ secrets.BRAVE_SERVICES_KEY }}
+      GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+      GOOGLE_DEFAULT_CLIENT_ID: ${{ secrets.GOOGLE_DEFAULT_CLIENT_ID }}
+      GOOGLE_DEFAULT_CLIENT_SECRET: ${{ secrets.GOOGLE_DEFAULT_CLIENT_SECRET }}
+    with:
+      upstream_tag: ${{ needs.detect.outputs.upstream_tag }}
+      upstream_sha: ${{ needs.detect.outputs.upstream_sha }}
+      stage: 9
+      from_stage: 8
+      finished: ${{ needs.build-8.outputs.finished }}
+  build-10:
+    needs: [detect, build-9]
+    uses: ./.github/workflows/android-stage.yml
+    permissions:
+      contents: read
+      actions: write
+    secrets:
+      BRAVE_SERVICES_KEY: ${{ secrets.BRAVE_SERVICES_KEY }}
+      GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+      GOOGLE_DEFAULT_CLIENT_ID: ${{ secrets.GOOGLE_DEFAULT_CLIENT_ID }}
+      GOOGLE_DEFAULT_CLIENT_SECRET: ${{ secrets.GOOGLE_DEFAULT_CLIENT_SECRET }}
+    with:
+      upstream_tag: ${{ needs.detect.outputs.upstream_tag }}
+      upstream_sha: ${{ needs.detect.outputs.upstream_sha }}
+      stage: 10
+      from_stage: 9
+      finished: ${{ needs.build-9.outputs.finished }}
+  build-11:
+    needs: [detect, build-10]
+    uses: ./.github/workflows/android-stage.yml
+    permissions:
+      contents: read
+      actions: write
+    secrets:
+      BRAVE_SERVICES_KEY: ${{ secrets.BRAVE_SERVICES_KEY }}
+      GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+      GOOGLE_DEFAULT_CLIENT_ID: ${{ secrets.GOOGLE_DEFAULT_CLIENT_ID }}
+      GOOGLE_DEFAULT_CLIENT_SECRET: ${{ secrets.GOOGLE_DEFAULT_CLIENT_SECRET }}
+    with:
+      upstream_tag: ${{ needs.detect.outputs.upstream_tag }}
+      upstream_sha: ${{ needs.detect.outputs.upstream_sha }}
+      stage: 11
+      from_stage: 10
+      finished: ${{ needs.build-10.outputs.finished }}
+  build-12:
+    needs: [detect, build-11]
+    uses: ./.github/workflows/android-stage.yml
+    permissions:
+      contents: read
+      actions: write
+    secrets:
+      BRAVE_SERVICES_KEY: ${{ secrets.BRAVE_SERVICES_KEY }}
+      GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
+      GOOGLE_DEFAULT_CLIENT_ID: ${{ secrets.GOOGLE_DEFAULT_CLIENT_ID }}
+      GOOGLE_DEFAULT_CLIENT_SECRET: ${{ secrets.GOOGLE_DEFAULT_CLIENT_SECRET }}
+    with:
+      upstream_tag: ${{ needs.detect.outputs.upstream_tag }}
+      upstream_sha: ${{ needs.detect.outputs.upstream_sha }}
+      stage: 12
+      from_stage: 11
+      finished: ${{ needs.build-11.outputs.finished }}
+  release:
+    needs: [detect, build-12]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -214,7 +282,7 @@ jobs:
     steps:
       - name: Require completed compilation
         env:
-          FINISHED: ${{ needs.build-8.outputs.finished }}
+          FINISHED: ${{ needs.build-12.outputs.finished }}
         run: test "$FINISHED" = true
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:

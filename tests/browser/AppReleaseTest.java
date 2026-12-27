@@ -89,11 +89,36 @@ public class AppReleaseTest {
                 AppRelease.newest(new JSONArray().put(release(next, later)).toString(), app);
         assert good.size == 9;
         String line = HASH + "  " + good.fileName() + "\n";
-        assert HASH.equals(good.expectedHash("00  other\n" + line));
-        assert good.expectedHash("") == null;
-        assert good.expectedHash(line + line) == null;
-        assert good.expectedHash("cd".repeat(32) + line.substring(64)) == null;
-        assert good.expectedHash("../" + line) == null;
+        assert HASH.equals(good.apkHash("00  other\n" + line));
+        assert good.apkHash("") == null;
+        assert good.apkHash(line + line) == null;
+        assert good.apkHash("cd".repeat(32) + line.substring(64)) == null;
+        assert good.apkHash("../" + line) == null;
+
+        // A compressed copy is smaller, so it is preferred, whatever the order.
+        for (int position : new int[] {0, 3}) {
+            JSONObject packed = release(next, later);
+            JSONArray assets = packed.getJSONArray("assets");
+            JSONArray all = new JSONArray();
+            JSONObject gzip = new JSONObject(assets.getJSONObject(0).toString());
+            gzip.put("name", good.fileName() + ".gz").put("size", 4);
+            gzip.put("digest", "sha256:" + "ef".repeat(32));
+            gzip.put("browser_download_url", gzip.getString("browser_download_url") + ".gz");
+            for (int i = 0; i <= 3; i++) {
+                if (i == position) all.put(gzip);
+                if (i < 3) all.put(assets.getJSONObject(i));
+            }
+            packed.put("assets", all);
+            AppRelease small = AppRelease.newest(new JSONArray().put(packed).toString(), app);
+            assert small.compressed && small.size == 4 && small.url.endsWith(".apk.gz");
+            String both = line + "ef".repeat(32) + "  " + small.downloadName() + "\n";
+            assert HASH.equals(small.apkHash(both));
+            assert "ef".repeat(32).equals(small.downloadHash(both));
+            assert small.downloadHash(line) == null;
+            assert small.apkHash("ef".repeat(32) + "  " + small.downloadName() + "\n") == null;
+            assert small.downloadHash(both.replace("ef", "12")) == null;
+        }
+        assert !good.compressed && good.url.endsWith(".apk");
 
         // Builds without a usable identity never update themselves.
         assert AppRelease.installed("{}") == null;
