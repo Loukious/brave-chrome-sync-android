@@ -97,13 +97,13 @@ index 5a877c70cb2c2332bb3de7fb67c92c0f510c6242..3c20c1c5a6fbbc8691df34ed6d12c865
  }
 
 diff --git a/patches/build-config-locales.gni.patch b/patches/build-config-locales.gni.patch
-index 2d968b45a67c3184ec7e2738ddfddd03ac048aa6..cc9a27d30fecfca1b253e7f5c9040b3310342d53 100644
+index 2d968b45a67c3184ec7e2738ddfddd03ac048aa6..8a01a2276b6a82bace25654f5373ae31ffdae403 100644
 --- a/patches/build-config-locales.gni.patch
 +++ b/patches/build-config-locales.gni.patch
 @@ -1,11 +1,11 @@
  diff --git a/build/config/locales.gni b/build/config/locales.gni
 -index 736f5f1d23e7e4abe8ee939cf36da6dcb7870acb..fb45a49a6cbd392b8a8ec7b3ac2dbb23fa12f2a9 100644
-+index 736f5f1d23e7e4abe8ee939cf36da6dcb7870acb..16de10e65272ece42768b59a7e7323097030a826 100644
++index 736f5f1d23e7e4abe8ee939cf36da6dcb7870acb..79e44fb6d9c51fb715951d0ea22ca7eff2795933 100644
  --- a/build/config/locales.gni
  +++ b/build/config/locales.gni
  @@ -10,6 +10,8 @@
@@ -114,7 +114,7 @@ index 2d968b45a67c3184ec7e2738ddfddd03ac048aa6..cc9a27d30fecfca1b253e7f5c9040b33
  +import("//brave/build/config/locales.gni")
  +
   declare_args() {
-@@ -13,9 +13,23 @@ index 736f5f1d23e7e4abe8ee939cf36da6dcb7870acb..fb45a49a6cbd392b8a8ec7b3ac2dbb23
+@@ -13,9 +13,22 @@ index 736f5f1d23e7e4abe8ee939cf36da6dcb7870acb..fb45a49a6cbd392b8a8ec7b3ac2dbb23
     # files per locale ("", "_FEMININE", "_MASCULINE", "_NEUTER") instead of
  @@ -183,6 +185,7 @@ extended_locales = [
   _non_android_locales = [ "cy" ]
@@ -125,7 +125,7 @@ index 2d968b45a67c3184ec7e2738ddfddd03ac048aa6..cc9a27d30fecfca1b253e7f5c9040b33
   platform_pak_locales = all_chrome_locales
   if (is_android) {
     platform_pak_locales -= _non_android_locales
-+@@ -284,6 +287,13 @@ if (!enable_pseudolocales) {
++@@ -284,6 +287,12 @@ if (!enable_pseudolocales) {
 +   platform_pak_locales -= pseudolocales
 + }
 +
@@ -133,7 +133,6 @@ index 2d968b45a67c3184ec7e2738ddfddd03ac048aa6..cc9a27d30fecfca1b253e7f5c9040b33
 ++  # Package one language only, to keep the APK small.
 ++  platform_pak_locales = []
 ++  platform_pak_locales = [ "en-US" ]
-++  extended_locales = []
 ++}
 ++
 + if (is_apple) {
@@ -219,11 +218,30 @@ index 5ffa3da9a689d84e165863c395cea5ea63f9b185..be867a9051a950b1ce3e616368089322
 - 
 +
 + # For creating chrome targets without internal customizations.
+diff --git a/patches/chrome-android-modules-chrome_bundle_tmpl.gni.patch b/patches/chrome-android-modules-chrome_bundle_tmpl.gni.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..41e2ce23f8bb390796e2c3e783ac7f9836b1131a
+--- /dev/null
++++ b/patches/chrome-android-modules-chrome_bundle_tmpl.gni.patch
+@@ -0,0 +1,13 @@
++diff --git a/chrome/android/modules/chrome_bundle_tmpl.gni b/chrome/android/modules/chrome_bundle_tmpl.gni
++index 4d8861e4ea01034ef0bc00e27c7f4255e24d046d..ae35bdf6d99ddecbe9db4e5393900b2ccea7644e 100644
++--- a/chrome/android/modules/chrome_bundle_tmpl.gni
+++++ b/chrome/android/modules/chrome_bundle_tmpl.gni
++@@ -173,7 +173,7 @@ template("chrome_bundle") {
++     }
++     enable_language_splits = true
++     extra_modules = _extra_modules
++-    system_image_locale_allowlist = platform_pak_locales - extended_locales
+++    system_image_locale_allowlist = platform_pak_locales
++     validate_services = true
++     if (enable_silent_java_assert_reporting) {
++       custom_assertion_handler = crash_reporting_assertion_handler
 diff --git a/rewrite/build/config/locales.gni.yaml b/rewrite/build/config/locales.gni.yaml
-index a02e651ae0371d5d1b89cdc3c62bf0471b35a90f..847cd94e1f740b0e784f7bcba95ec2bb30cfa011 100644
+index a02e651ae0371d5d1b89cdc3c62bf0471b35a90f..90539cb55f347d831164441be9be09ea3ef317d4 100644
 --- a/rewrite/build/config/locales.gni.yaml
 +++ b/rewrite/build/config/locales.gni.yaml
-@@ -16,3 +16,14 @@ substitutions:
+@@ -16,3 +16,13 @@ substitutions:
      add_before_line:
        line: platform_pak_locales = all_chrome_locales
        code: extended_locales -= brave_extended_locales_exclusions
@@ -236,7 +254,6 @@ index a02e651ae0371d5d1b89cdc3c62bf0471b35a90f..847cd94e1f740b0e784f7bcba95ec2bb
 +          # Package one language only, to keep the APK small.
 +          platform_pak_locales = []
 +          platform_pak_locales = [ "en-US" ]
-+          extended_locales = []
 +        }
 diff --git a/rewrite/build/timestamp.gni.yaml b/rewrite/build/timestamp.gni.yaml
 new file mode 100644
@@ -273,3 +290,21 @@ index d19f8ab2d5f1c05f7e53a58c7a6b39bf2148332d..f7991883ce08c03102f605305d21dabd
 +        # Only packaged languages have files to test with.
 +        chrome_test_apk_locales = []
 +        chrome_test_apk_locales = platform_pak_locales
+diff --git a/rewrite/chrome/android/modules/chrome_bundle_tmpl.gni.yaml b/rewrite/chrome/android/modules/chrome_bundle_tmpl.gni.yaml
+new file mode 100644
+index 0000000000000000000000000000000000000000..e23801b45975f77b4077b70c04d180047cb137bf
+--- /dev/null
++++ b/rewrite/chrome/android/modules/chrome_bundle_tmpl.gni.yaml
+@@ -0,0 +1,12 @@
++# This Source Code Form is subject to the terms of the Mozilla Public
++# License, v. 2.0. If a copy of the MPL was not distributed with this file,
++# You can obtain one at https://mozilla.org/MPL/2.0/.
++
++substitutions:
++  - description: |
++      Keep the packaged languages in system images.
++
++      None of them is an extended locale, and GN refuses to remove others.
++    regex:
++      re_pattern: 'platform_pak_locales - extended_locales'
++      replace: 'platform_pak_locales'
