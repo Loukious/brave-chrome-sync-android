@@ -1,5 +1,6 @@
 """Check Chromium's Android account provider without building or starting the browser."""
 import argparse
+import base64
 from collections import defaultdict
 import hashlib
 import json
@@ -38,6 +39,7 @@ def java_sources():
 
 
 MIRROR = "https://raw.githubusercontent.com/chromium/chromium/{}/{}"
+ORIGIN = "https://chromium.googlesource.com/chromium/src/+/refs/tags/{}/{}?format=TEXT"
 AUTH_URL = ("https://dl.google.com/dl/android/maven2/com/google/android/gms/play-services-auth-base/"
             "18.3.0/play-services-auth-base-18.3.0.aar")
 AUTH_SHA256 = "a435a7aae89b1977b2441d5bd24b70bf3a002d297b5796163a07c5cfc4f0958e"
@@ -61,6 +63,13 @@ def fetch(url, attempts=5):
             time.sleep(attempt * 5)
 
 
+def chromium_file(version, name):
+    try:
+        return fetch(MIRROR.format(version, name), attempts=2)
+    except OSError:
+        return base64.b64decode(fetch(ORIGIN.format(version, name)), validate=True)
+
+
 def download(src, core):
     """Fetch only the files compiled below, for machines without a Chromium checkout."""
     version = json.loads((core / "package.json").read_text())["config"]["projects"]["chrome"]["tag"]
@@ -69,7 +78,7 @@ def download(src, core):
                  "components/signin/internal/identity_manager/account_capabilities_list.h"]:
         path = src / name
         if not path.exists():
-            data = fetch(MIRROR.format(version, name))
+            data = chromium_file(version, name)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
     return src
