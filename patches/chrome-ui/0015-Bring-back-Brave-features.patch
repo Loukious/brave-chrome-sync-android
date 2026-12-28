@@ -1,0 +1,1142 @@
+diff --git a/android/BUILD.gn b/android/BUILD.gn
+index f2fded47588d074ebfc561246f9fad8175de5d2b..82e420833807f38790a9fa46e295b0f6bd3fe3c7 100644
+--- a/android/BUILD.gn
++++ b/android/BUILD.gn
+@@ -682,6 +682,7 @@ android_resources("java_resources") {
+     "java/brave-res/xml/brave_download_preferences.xml",
+     "java/brave-res/xml/brave_ethereum_preferences.xml",
+     "java/brave-res/xml/brave_extensions_preferences.xml",
++    "java/brave-res/xml/brave_features_preferences.xml",
+     "java/brave-res/xml/brave_leo_default_model_preferences.xml",
+     "java/brave-res/xml/brave_leo_preferences.xml",
+     "java/brave-res/xml/brave_leo_radio_button_group_default_model_preference.xml",
+diff --git a/android/brave_java_sources.gni b/android/brave_java_sources.gni
+index 3d5352f0291b21b2314038d5b96b9eac219fddb8..bed196d047682c796e3391e9beaa84548c3f80bf 100644
+--- a/android/brave_java_sources.gni
++++ b/android/brave_java_sources.gni
+@@ -346,6 +346,7 @@ brave_java_sources = [
+   "../../brave/android/java/org/chromium/chrome/browser/settings/BraveExtensionMenu.java",
+   "../../brave/android/java/org/chromium/chrome/browser/settings/BraveExtensionPreference.java",
+   "../../brave/android/java/org/chromium/chrome/browser/settings/BraveExtensionsPreferences.java",
++  "../../brave/android/java/org/chromium/chrome/browser/settings/BraveFeaturesPreferences.java",
+   "../../brave/android/java/org/chromium/chrome/browser/settings/BraveFragmentDependencyProvider.java",
+   "../../brave/android/java/org/chromium/chrome/browser/settings/BraveInlineTextButtonPreference.java",
+   "../../brave/android/java/org/chromium/chrome/browser/settings/BraveLeoDefaultModelPreferences.java",
+diff --git a/android/java/brave-res/values/brave_ids.xml b/android/java/brave-res/values/brave_ids.xml
+index 62d3fbcc922ee7161a179b00928e30a451c04921..815237806865bc572a57ba7c7dbc2995787de320 100644
+--- a/android/java/brave-res/values/brave_ids.xml
++++ b/android/java/brave-res/values/brave_ids.xml
+@@ -11,6 +11,7 @@
+     <item name="add_to_playlist_id" type="id"/>
+     <item name="brave_leo_id" type="id"/>
+     <item name="brave_shields_menu_id" type="id"/>
++    <item name="brave_youtube_pip_menu_id" type="id"/>
+     <item name="brave_news_id" type="id"/>
+     <item name="brave_customize_menu_id" type="id"/>
+     <item name="exit_id" type="id"/>
+diff --git a/android/java/brave-res/xml/brave_features_preferences.xml b/android/java/brave-res/xml/brave_features_preferences.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..65f827df2fc9f7a345d0daa2b5e6e47890c98db1
+--- /dev/null
++++ b/android/java/brave-res/xml/brave_features_preferences.xml
+@@ -0,0 +1,59 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!-- Copyright (c) 2026 The Brave Authors. All rights reserved.
++     This Source Code Form is subject to the terms of the Mozilla Public
++     License, v. 2.0. If a copy of the MPL was not distributed with this file,
++     You can obtain one at https://mozilla.org/MPL/2.0/. -->
++
++<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:fragment="org.chromium.chrome.browser.privacy.settings.BraveBrowserLockSettingsFragment"
++        android:key="brave_browser_lock"
++        android:title="@string/brave_browser_lock_title"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:fragment="org.chromium.chrome.browser.settings.BraveLeoPreferences"
++        android:key="brave_leo"
++        android:title="@string/menu_brave_leo"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:fragment="org.chromium.chrome.browser.settings.MediaPreferences"
++        android:key="media"
++        android:title="@string/prefs_media"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:fragment="org.chromium.chrome.browser.playlist.settings.BravePlaylistPreferences"
++        android:key="brave_playlist"
++        android:title="@string/brave_playlist"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:fragment="org.chromium.chrome.browser.settings.BraveWalletPreferences"
++        android:key="brave_wallet"
++        android:title="@string/brave_ui_brave_wallet"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:key="brave_rewards"
++        android:title="@string/menu_brave_rewards"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:fragment="org.chromium.chrome.browser.vpn.settings.BraveVpnPreferences"
++        android:key="brave_vpn"
++        android:title="@string/brave_firewall_vpn"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:fragment="org.chromium.chrome.browser.settings.BraveStatsPreferences"
++        android:key="brave_stats"
++        android:title="@string/brave_stats"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:fragment="org.chromium.chrome.browser.settings.BackgroundImagesPreferences"
++        android:key="opening_screen"
++        android:title="@string/opening_screen_title"/>
++    <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
++        android:key="closing_all_tabs_closes_brave"
++        android:persistent="false"
++        android:title="@string/prefs_closing_all_tabs_closes_brave"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:key="home_screen_widget"
++        android:title="@string/home_screen_widget"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:key="brave_account"
++        android:title="@string/settings_brave_account_row_title"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:key="email_aliases"
++        android:title="@string/settings_email_aliases_row_title"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:key="brave_origin"
++        android:title="@string/menu_origin"/>
++</PreferenceScreen>
+diff --git a/android/java/brave-res/xml/brave_stats_preferences.xml b/android/java/brave-res/xml/brave_stats_preferences.xml
+index 5e2335ec29c5ddc710c2c28fa43551144344c01e..2e629f8e5901fe4d82209a260014a8b4a8bbc604 100644
+--- a/android/java/brave-res/xml/brave_stats_preferences.xml
++++ b/android/java/brave-res/xml/brave_stats_preferences.xml
+@@ -7,6 +7,10 @@
+ <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+     xmlns:app="http://schemas.android.com/apk/res-auto" >
+ 
++    <Preference
++        android:key="view_brave_stats"
++        android:title="@string/view_brave_stats" />
++
+     <org.chromium.components.browser_ui.settings.ChromeSwitchPreference
+         android:key="brave_stats"
+         android:title="@string/brave_stats"
+diff --git a/android/java/brave-res/xml/shields_main_preferences.xml b/android/java/brave-res/xml/shields_main_preferences.xml
+index c4d66cebc52eeeb598e13b747dd41466e98fe64c..fa05d81f475dafa8ab62823340e4729f4f28fa22 100644
+--- a/android/java/brave-res/xml/shields_main_preferences.xml
++++ b/android/java/brave-res/xml/shields_main_preferences.xml
+@@ -13,6 +13,12 @@
+         android:key="brave_shields_and_privacy"
+         android:order="8"
+         android:title="@string/brave_shields_and_privacy"/>
++    <org.chromium.components.browser_ui.settings.ChromeBasePreference
++        android:fragment="org.chromium.chrome.browser.settings.BraveFeaturesPreferences"
++        android:key="brave_features"
++        android:order="12"
++        android:summary="@string/brave_features_summary"
++        android:title="@string/brave_features_title"/>
+     <org.chromium.components.browser_ui.settings.ChromeBasePreference
+         android:fragment="org.chromium.chrome.browser.settings.BraveExtensionsPreferences"
+         android:key="brave_extensions"
+diff --git a/android/java/org/chromium/base/BravePreferenceKeys.java b/android/java/org/chromium/base/BravePreferenceKeys.java
+index b4076c897182975aaa9ec55a356ff973263f7e0e..e1515ddfac31651a01bf59229cca65456fda6f07 100644
+--- a/android/java/org/chromium/base/BravePreferenceKeys.java
++++ b/android/java/org/chromium/base/BravePreferenceKeys.java
+@@ -137,6 +137,7 @@ public final class BravePreferenceKeys {
+     public static final String DEFAULT_SEARCH_ENGINE_CHANGED = "default_search_engine_changed";
+     public static final String STANDARD_DSE_SHORTNAME = "standard_dse_shortname";
+     public static final String PRIVATE_DSE_SHORTNAME = "private_dse_shortname";
++    public static final String PRIVATE_DSE_CHOSEN = "private_dse_chosen";
+ 
+     public static final String CUSTOM_SEARCH_ENGINE_KEYWORDS = "Brave.SearchEngine.CustomKeywords";
+ 
+diff --git a/android/java/org/chromium/chrome/browser/app/BraveActivity.java b/android/java/org/chromium/chrome/browser/app/BraveActivity.java
+index 942a4e05c831a8af53f436acfb80feaaa7ba9385..e9b845b31b9766c44460c6e65503b0190c607ff8 100644
+--- a/android/java/org/chromium/chrome/browser/app/BraveActivity.java
++++ b/android/java/org/chromium/chrome/browser/app/BraveActivity.java
+@@ -586,6 +586,9 @@ public abstract class BraveActivity extends ChromeActivity
+                     braveTabbedAppMenuPropertiesDelegate.buildPageActionsModelList());
+         } else if (id == R.id.brave_shred_id) {
+             shredData(currentTab);
++        } else if (id == R.id.brave_youtube_pip_menu_id) {
++            BraveToolbarLayoutImpl layout = getBraveToolbarLayout();
++            if (layout != null) layout.enterYouTubePip();
+         } else if (id == R.id.brave_shields_menu_id) {
+             BraveToolbarLayoutImpl layout = getBraveToolbarLayout();
+             if (layout != null) layout.showShieldsMenu();
+@@ -1466,6 +1469,37 @@ public abstract class BraveActivity extends ChromeActivity
+             checkAppUpdate();
+         }
+ 
++        // Quick search engines views changes
++        new KeyboardVisibilityHelper(BraveActivity.this, BraveActivity.this);
++        AppCompatEditText urlBar = findViewById(R.id.url_bar);
++        if (urlBar != null) {
++            urlBar.addTextChangedListener(
++                    new TextWatcher() {
++                        @Override
++                        public void beforeTextChanged(
++                                CharSequence s, int start, int count, int after) {}
++
++                        @Override
++                        public void onTextChanged(
++                                CharSequence query, int start, int before, int count) {
++                            if (query.toString().isEmpty()
++                                    || !getBraveToolbarLayout().isUrlBarFocused()
++                                    || !KeyboardUtils.isAndroidSoftKeyboardVisible(urlBar)) {
++                                removeQuickActionSearchEnginesView();
++                                return;
++                            }
++                            View rootView = findViewById(android.R.id.content);
++                            Rect visible = new Rect();
++                            rootView.getWindowVisibleDisplayFrame(visible);
++                            showQuickActionSearchEnginesView(
++                                    rootView.getRootView().getHeight() - visible.bottom);
++                        }
++
++                        @Override
++                        public void afterTextChanged(Editable s) {}
++                    });
++        }
++
+         ContextUtils.getAppSharedPreferences().registerOnSharedPreferenceChangeListener(this);
+ 
+         // Clear only on a real cold start; otherwise a fold/unfold recreation would re-run
+diff --git a/android/java/org/chromium/chrome/browser/download/settings/BraveDownloadSettings.java b/android/java/org/chromium/chrome/browser/download/settings/BraveDownloadSettings.java
+index 21d1affccf29bfa68e56eb4912838cfd627d6cea..b3532bb3d213b5c5a7333d29938b95d7f19a358a 100644
+--- a/android/java/org/chromium/chrome/browser/download/settings/BraveDownloadSettings.java
++++ b/android/java/org/chromium/chrome/browser/download/settings/BraveDownloadSettings.java
+@@ -114,6 +114,6 @@ public class BraveDownloadSettings extends DownloadSettings
+ 
+     @Override
+     public String getMainMenuKey() {
+-        return "brave_downloads";
++        return "downloads";
+     }
+ }
+diff --git a/android/java/org/chromium/chrome/browser/omnibox/BraveLocationBarMediator.java b/android/java/org/chromium/chrome/browser/omnibox/BraveLocationBarMediator.java
+index 674bb67ffc2dabe067dccf70fe95be874f29c5a5..2894676a968e361865afac189ca52710c8fb8918 100644
+--- a/android/java/org/chromium/chrome/browser/omnibox/BraveLocationBarMediator.java
++++ b/android/java/org/chromium/chrome/browser/omnibox/BraveLocationBarMediator.java
+@@ -172,7 +172,17 @@ public class BraveLocationBarMediator extends LocationBarMediator {
+     }
+ 
+     private boolean shouldShowQRButton() {
+-        return false;
++        if (!mNativeInitialized) {
++            return false;
++        }
++        if (mIsTablet) {
++            return mUrlHasFocus || mIsUrlFocusChangeInProgress;
++        } else {
++            return !isUrlBarFocusedWithUserInput()
++                    && (mUrlHasFocus
++                            || mIsUrlFocusChangeInProgress
++                            || mIsLocationBarFocusedFromNtpScroll);
++        }
+     }
+ 
+     void qrButtonClicked(View view) {
+diff --git a/android/java/org/chromium/chrome/browser/search_engines/settings/BraveSearchEngineAdapter.java b/android/java/org/chromium/chrome/browser/search_engines/settings/BraveSearchEngineAdapter.java
+index 30b86302e571267eb22e53f92bb68cba2bf45f15..b9469f6cfb7b8f8a70e28048ff2284f38fb6a601 100644
+--- a/android/java/org/chromium/chrome/browser/search_engines/settings/BraveSearchEngineAdapter.java
++++ b/android/java/org/chromium/chrome/browser/search_engines/settings/BraveSearchEngineAdapter.java
+@@ -37,10 +37,11 @@ public class BraveSearchEngineAdapter extends SearchEngineAdapter {
+     }
+ 
+     public static void setDSEPrefs(String templateUrlShortName, Profile profile) {
+-        ChromeSharedPreferences.getInstance()
+-                .writeString(
+-                        profile.isOffTheRecord() ? PRIVATE_DSE_SHORTNAME : STANDARD_DSE_SHORTNAME,
+-                        templateUrlShortName);
++        if (profile.isOffTheRecord()) {
++            setPrivateDSEPrefs(templateUrlShortName);
++        } else {
++            setStandardDSEPrefs(templateUrlShortName);
++        }
+     }
+ 
+     public static void setStandardDSEPrefs(String templateUrlShortName) {
+@@ -54,21 +55,39 @@ public class BraveSearchEngineAdapter extends SearchEngineAdapter {
+     public static void setPrivateDSEPrefs(String templateUrlShortName) {
+         ChromeSharedPreferences.getInstance()
+                 .writeString(PRIVATE_DSE_SHORTNAME, templateUrlShortName);
++        ChromeSharedPreferences.getInstance()
++                .writeBoolean(BravePreferenceKeys.PRIVATE_DSE_CHOSEN, true);
++    }
++
++    // The first run fills in the private engine too, so its name alone does not mean a choice.
++    private static boolean isPrivateDSEChosen() {
++        return ChromeSharedPreferences.getInstance()
++                .readBoolean(BravePreferenceKeys.PRIVATE_DSE_CHOSEN, false);
+     }
+ 
+     // Java-only counterpart of getDSEShortName() for private mode: reads the same
+     // SharedPreferences entry without needing an OTR profile. Returns null if unset.
+     public static String getPrivateDSEShortName() {
+-        return ChromeSharedPreferences.getInstance().readString(PRIVATE_DSE_SHORTNAME, null);
++        return ChromeSharedPreferences.getInstance()
++                .readString(
++                        isPrivateDSEChosen() ? PRIVATE_DSE_SHORTNAME : STANDARD_DSE_SHORTNAME,
++                        null);
+     }
+ 
+     public static void updateActiveDSE(Profile profile, TemplateUrlService templateUrlServiceArg) {
+         // Chromium stores and syncs the engine of regular tabs. Private tabs have a service of their
+-        // own here, so give it the same engine.
+-        if (!profile.isOffTheRecord()) return;
++        // own here, so give it the same engine unless the user chose another one.
+         TemplateUrl templateUrl =
+                 TemplateUrlServiceFactory.getForProfile(profile.getOriginalProfile())
+                         .getDefaultSearchEngineTemplateUrl();
++        if (templateUrl != null) setStandardDSEPrefs(templateUrl.getShortName());
++        if (!profile.isOffTheRecord()) return;
++        if (isPrivateDSEChosen()) {
++            TemplateUrl chosen =
++                    getTemplateUrlByShortName(
++                            profile, getPrivateDSEShortName(), templateUrlServiceArg);
++            if (chosen != null) templateUrl = chosen;
++        }
+         TemplateUrlService templateUrlService =
+                 templateUrlServiceArg != null
+                         ? templateUrlServiceArg
+@@ -104,10 +123,16 @@ public class BraveSearchEngineAdapter extends SearchEngineAdapter {
+             }
+         }
+ 
+-        return ChromeSharedPreferences.getInstance()
+-                .readString(
+-                        profile.isOffTheRecord() ? PRIVATE_DSE_SHORTNAME : STANDARD_DSE_SHORTNAME,
+-                        defaultSearchEngineName);
++        // Sync can change the engine of regular tabs, so the stored name may be old.
++        if (!profile.isOffTheRecord() && defaultSearchEngineName != null) {
++            return defaultSearchEngineName;
++        }
++        String name =
++                profile.isOffTheRecord()
++                        ? getPrivateDSEShortName()
++                        : ChromeSharedPreferences.getInstance()
++                                .readString(STANDARD_DSE_SHORTNAME, null);
++        return name != null ? name : defaultSearchEngineName;
+     }
+ 
+     public static TemplateUrl getTemplateUrlByShortName(
+@@ -125,7 +150,7 @@ public class BraveSearchEngineAdapter extends SearchEngineAdapter {
+                 }
+             }
+         }
+-        assert false : "This should not happen!";
++        // The chosen engine can be removed later.
+         return null;
+     }
+ 
+diff --git a/android/java/org/chromium/chrome/browser/settings/AppearancePreferences.java b/android/java/org/chromium/chrome/browser/settings/AppearancePreferences.java
+index 2d8c8091aec9aa8a9ddbf6a28b025c97e830e068..0ea16d088bbd65a7790783118780b80d2ad6e392 100644
+--- a/android/java/org/chromium/chrome/browser/settings/AppearancePreferences.java
++++ b/android/java/org/chromium/chrome/browser/settings/AppearancePreferences.java
+@@ -147,11 +147,27 @@ public class AppearancePreferences extends AppearanceSettingsFragment
+         }
+ 
+         applyOrdering();
++        removeRowsOfBraveInterface();
++    }
++
++    // The toolbar and colors are Chromium's here, so the switches for Brave's have no effect.
++    private void removeRowsOfBraveInterface() {
++        removePreferenceIfPresent(BravePreferenceKeys.BRAVE_BOTTOM_TOOLBAR_ENABLED_KEY);
++        removePreferenceIfPresent(BravePreferenceKeys.BRAVE_ANDROID_DYNAMIC_COLORS_ENABLED);
++        removePreferenceIfPresent(PREF_SHOW_BRAVE_REWARDS_ICON);
++        if (!BottomBarConfigUtils.shouldMoveToolbarSettingsToAppearance(getContext())) {
++            // The main settings have this row.
++            removePreferenceIfPresent(PREF_ADDRESS_BAR);
++        }
++        // Chromium's settings have no icons.
++        for (int i = 0; i < getPreferenceScreen().getPreferenceCount(); i++) {
++            getPreferenceScreen().getPreference(i).setIcon(null);
++        }
+     }
+ 
+     @Override
+     public String getMainMenuKey() {
+-        return "brave_appearance";
++        return "appearance";
+     }
+ 
+     private void removePreferenceIfPresent(String key) {
+@@ -406,10 +422,7 @@ public class AppearancePreferences extends AppearanceSettingsFragment
+     }
+ 
+     private void updatePreferenceIcon(String preferenceString, int drawable) {
+-        Preference preference = findPreference(preferenceString);
+-        if (preference != null) {
+-            preference.setIcon(drawable);
+-        }
++        // Chromium's settings have no icons.
+     }
+ 
+     private void updatePreferenceTitle(String preferenceString, CharSequence title) {
+@@ -552,6 +565,14 @@ public class AppearancePreferences extends AppearanceSettingsFragment
+                 public void updateDynamicPreferences(
+                         Context context, SettingsIndexData indexData, Profile profile) {
+                     String frag = AppearancePreferences.class.getName();
++                    indexData.removeEntryForKey(
++                            frag, BravePreferenceKeys.BRAVE_BOTTOM_TOOLBAR_ENABLED_KEY);
++                    indexData.removeEntryForKey(
++                            frag, BravePreferenceKeys.BRAVE_ANDROID_DYNAMIC_COLORS_ENABLED);
++                    indexData.removeEntryForKey(frag, PREF_SHOW_BRAVE_REWARDS_ICON);
++                    if (!BottomBarConfigUtils.shouldMoveToolbarSettingsToAppearance(context)) {
++                        indexData.removeEntryForKey(frag, PREF_ADDRESS_BAR);
++                    }
+                     // The row is retitled "Address bar shortcut" when the bottom bar brings the
+                     // address bar settings here.
+                     if (BottomBarConfigUtils.shouldMoveToolbarSettingsToAppearance(context)) {
+diff --git a/android/java/org/chromium/chrome/browser/settings/BackgroundImagesPreferences.java b/android/java/org/chromium/chrome/browser/settings/BackgroundImagesPreferences.java
+index 1af66f9b9d1c8894df38b12a768ec7bd3471a7c1..25787a7bf974315976cec5e07ba78a0d17a7f391 100644
+--- a/android/java/org/chromium/chrome/browser/settings/BackgroundImagesPreferences.java
++++ b/android/java/org/chromium/chrome/browser/settings/BackgroundImagesPreferences.java
+@@ -85,8 +85,13 @@ public class BackgroundImagesPreferences extends BravePreferenceFragment
+     @Override
+     public void onCreate(@Nullable Bundle savedInstanceState) {
+         super.onCreate(savedInstanceState);
+-        mPageTitle.set(getString(R.string.prefs_new_tab_page));
++        mPageTitle.set(getString(R.string.opening_screen_title));
+         SettingsUtils.addPreferencesFromResource(this, R.xml.background_images_preferences);
++        // The rest is about Brave's new tab page, which this build does not have.
++        for (String key : new String[] {"background_images", "widgets"}) {
++            Preference category = findPreference(key);
++            if (category != null) getPreferenceScreen().removePreference(category);
++        }
+     }
+ 
+     @Override
+@@ -285,11 +290,17 @@ public class BackgroundImagesPreferences extends BravePreferenceFragment
+                 public void updateDynamicPreferences(
+                         Context context, SettingsIndexData indexData, Profile profile) {
+                     String frag = BackgroundImagesPreferences.class.getName();
+-                    // Sponsored images and their "learn more" link are hidden when Brave Rewards
+-                    // is disabled by policy, mirroring onActivityCreated().
+-                    if (BraveRewardsPolicy.isDisabledByPolicy(profile)) {
+-                        indexData.removeEntryForKey(frag, PREF_SHOW_SPONSORED_CONTENT);
+-                        indexData.removeEntryForKey(frag, PREF_SPONSORED_CONTENT_LEARN_MORE);
++                    // onCreate() removes everything but the opening screen.
++                    for (String key :
++                            new String[] {
++                                PREF_SHOW_BACKGROUND_IMAGES,
++                                PREF_SHOW_SPONSORED_CONTENT,
++                                PREF_SPONSORED_CONTENT_LEARN_MORE,
++                                PREF_SHOW_BRAVE_STATS,
++                                PREF_SHOW_TOP_SITES,
++                                PREF_TOP_SITES_DISPLAY_MODE,
++                            }) {
++                        indexData.removeEntryForKey(frag, key);
+                     }
+                     // The opening-screen section (PREF_OPENING_SCREEN_CATEGORY) is shown only when
+                     // the Fresh NTP feature is enabled with a non-"A" variant, but it needs no
+diff --git a/android/java/org/chromium/chrome/browser/settings/BraveFeaturesPreferences.java b/android/java/org/chromium/chrome/browser/settings/BraveFeaturesPreferences.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..ffad9722dbb2da8011f7a96e7007049d834e0310
+--- /dev/null
++++ b/android/java/org/chromium/chrome/browser/settings/BraveFeaturesPreferences.java
+@@ -0,0 +1,262 @@
++/* Copyright (c) 2026 The Brave Authors. All rights reserved.
++ * This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this file,
++ * You can obtain one at https://mozilla.org/MPL/2.0/. */
++
++package org.chromium.chrome.browser.settings;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.Intent;
++import android.os.Bundle;
++
++import androidx.preference.Preference;
++
++import org.chromium.base.BraveFeatureList;
++import org.chromium.base.Log;
++import org.chromium.base.supplier.MonotonicObservableSupplier;
++import org.chromium.base.supplier.ObservableSuppliers;
++import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.chrome.R;
++import org.chromium.chrome.browser.BraveRewardsNativeWorker;
++import org.chromium.chrome.browser.BraveRewardsPolicy;
++import org.chromium.chrome.browser.app.BraveActivity;
++import org.chromium.chrome.browser.brave_leo.BraveLeoPrefUtils;
++import org.chromium.chrome.browser.brave_origin.BraveOriginPlansActivity;
++import org.chromium.chrome.browser.brave_origin.BraveOriginSubscriptionPrefs;
++import org.chromium.chrome.browser.crypto_wallet.BraveWalletPolicy;
++import org.chromium.chrome.browser.flags.ChromeFeatureList;
++import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthManager;
++import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthSettingUtils;
++import org.chromium.chrome.browser.ntp.BraveFreshNtpHelper;
++import org.chromium.chrome.browser.partnercustomizations.CloseBraveManager;
++import org.chromium.chrome.browser.privacy.BraveBrowserLockManager;
++import org.chromium.chrome.browser.profiles.Profile;
++import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
++import org.chromium.chrome.browser.tasks.tab_management.BraveTabUiFeatureUtilities;
++import org.chromium.chrome.browser.util.TabUtils;
++import org.chromium.chrome.browser.vpn.BraveVpnPolicy;
++import org.chromium.chrome.browser.vpn.utils.BraveVpnUtils;
++import org.chromium.chrome.browser.widget.quickactionsearchandbookmark.utils.BraveSearchWidgetUtils;
++import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
++import org.chromium.components.browser_ui.settings.SettingsUtils;
++import org.chromium.components.browser_ui.settings.search.SettingsIndexData;
++
++/** The features that Brave adds to Chromium, on one page of Chromium's settings. */
++@NullMarked
++public class BraveFeaturesPreferences extends BravePreferenceFragment {
++    private static final String TAG = "BraveFeatures";
++
++    private static final String PREF_BROWSER_LOCK = "brave_browser_lock";
++    private static final String PREF_LEO = "brave_leo";
++    private static final String PREF_PLAYLIST = "brave_playlist";
++    private static final String PREF_WALLET = "brave_wallet";
++    private static final String PREF_REWARDS = "brave_rewards";
++    private static final String PREF_VPN = "brave_vpn";
++    private static final String PREF_OPENING_SCREEN = "opening_screen";
++    private static final String PREF_CLOSE_WITH_LAST_TAB = "closing_all_tabs_closes_brave";
++    private static final String PREF_WIDGET = "home_screen_widget";
++    private static final String PREF_ORIGIN = "brave_origin";
++
++    private final SettableMonotonicObservableSupplier<String> mPageTitle =
++            ObservableSuppliers.createMonotonic();
++
++    private @Nullable BraveAccountSectionController mAccountController;
++    private @Nullable BraveEmailAliasesSectionController mEmailAliasesController;
++
++    @Override
++    public void onCreate(@Nullable Bundle savedInstanceState) {
++        super.onCreate(savedInstanceState);
++        mPageTitle.set(getString(R.string.brave_features_title));
++        SettingsUtils.addPreferencesFromResource(this, R.xml.brave_features_preferences);
++
++        mAccountController = BraveAccountSectionController.maybeCreate(this);
++        mEmailAliasesController = BraveEmailAliasesSectionController.maybeCreate(this);
++
++        setClickListener(PREF_REWARDS, this::openRewards);
++        setClickListener(PREF_WIDGET, BraveSearchWidgetUtils::requestPinAppWidget);
++        setClickListener(PREF_ORIGIN, this::openOrigin);
++
++        ChromeSwitchPreference closeWithLastTab = findPreference(PREF_CLOSE_WITH_LAST_TAB);
++        if (closeWithLastTab != null) {
++            closeWithLastTab.setChecked(CloseBraveManager.getClosingAllTabsClosesBraveEnabled());
++            closeWithLastTab.setOnPreferenceChangeListener(
++                    (preference, newValue) -> {
++                        CloseBraveManager.setClosingAllTabsClosesBraveEnabled((boolean) newValue);
++                        return true;
++                    });
++        }
++    }
++
++    @Override
++    public MonotonicObservableSupplier<String> getPageTitle() {
++        return mPageTitle;
++    }
++
++    @Override
++    public String getMainMenuKey() {
++        return "brave_features";
++    }
++
++    @Override
++    public void onResume() {
++        super.onResume();
++        Context context = requireContext();
++        Profile profile = getProfile();
++
++        setVisible(PREF_LEO, isLeoAvailable(profile));
++        setVisible(PREF_PLAYLIST, isPlaylistAvailable());
++        setVisible(PREF_WALLET, !BraveWalletPolicy.isDisabledByPolicy(profile));
++        setVisible(PREF_REWARDS, isRewardsAvailable(profile));
++        setVisible(PREF_VPN, isVpnAvailable(context, profile));
++        setVisible(PREF_OPENING_SCREEN, isOpeningScreenAvailable());
++        // The page for tabs has this switch when it is Brave's.
++        setVisible(
++                PREF_CLOSE_WITH_LAST_TAB,
++                !BraveTabUiFeatureUtilities.isBraveAndroidTabGroupsSettingsFeatureEnabled());
++        setVisible(PREF_WIDGET, BraveSearchWidgetUtils.isRequestPinAppWidgetSupported());
++        setVisible(PREF_ORIGIN, isOriginAvailable());
++        setVisible(BraveAccountSectionController.PREF_BRAVE_ACCOUNT, mAccountController != null);
++        if (mEmailAliasesController != null) {
++            mEmailAliasesController.updateVisibility();
++        } else {
++            setVisible(BraveEmailAliasesSectionController.PREF_EMAIL_ALIASES, false);
++        }
++        updateBrowserLock();
++    }
++
++    private void updateBrowserLock() {
++        Preference lock = findPreference(PREF_BROWSER_LOCK);
++        if (lock == null) return;
++        lock.setVisible(IncognitoReauthManager.isIncognitoReauthFeatureAvailable());
++        if (IncognitoReauthSettingUtils.isDeviceScreenLockEnabled()) {
++            lock.setSummary(null);
++            lock.setOnPreferenceClickListener(null);
++            return;
++        }
++        // The lock is the phone's own, so that has to be set up first.
++        lock.setSummary(IncognitoReauthSettingUtils.getSummaryString(requireActivity()));
++        lock.setOnPreferenceClickListener(
++                preference -> {
++                    // A short visit to Android's settings must not lock the browser.
++                    BraveBrowserLockManager.suppressNextRearm();
++                    startActivity(IncognitoReauthSettingUtils.getSystemSecuritySettingsIntent());
++                    return true;
++                });
++    }
++
++    private void openRewards() {
++        try {
++            TabUtils.openUrlInNewTab(false, BraveActivity.BRAVE_REWARDS_SETTINGS_URL);
++            TabUtils.bringChromeTabbedActivityToTheTop(BraveActivity.getBraveActivity());
++        } catch (BraveActivity.BraveActivityNotFoundException e) {
++            Log.e(TAG, "Cannot open Rewards", e);
++        }
++    }
++
++    private void openOrigin() {
++        // While a purchase is being fetched, the page shows the progress.
++        if (BraveOriginSubscriptionPrefs.isFetchingCredentials(getProfile())) {
++            startOriginSettings(requireActivity());
++            return;
++        }
++        BraveOriginSubscriptionPrefs.requestCredentialSummary(
++                getProfile(),
++                isActive -> {
++                    Activity activity = getActivity();
++                    if (activity == null || activity.isFinishing()) return;
++                    if (isActive != null && isActive) {
++                        startOriginSettings(activity);
++                    } else {
++                        activity.startActivity(
++                                new Intent(activity, BraveOriginPlansActivity.class));
++                    }
++                });
++    }
++
++    private static void startOriginSettings(Activity activity) {
++        SettingsNavigationFactory.createSettingsNavigation()
++                .startSettings(activity, BraveOriginPreferences.class);
++    }
++
++    private void setClickListener(String key, Runnable action) {
++        Preference preference = findPreference(key);
++        if (preference == null) return;
++        preference.setOnPreferenceClickListener(
++                unused -> {
++                    action.run();
++                    return true;
++                });
++    }
++
++    private void setVisible(String key, boolean visible) {
++        Preference preference = findPreference(key);
++        if (preference != null) preference.setVisible(visible);
++    }
++
++    private static boolean isLeoAvailable(Profile profile) {
++        return BraveLeoPrefUtils.isLeoEnabled() && !BraveLeoPrefUtils.isLeoDisabledByPolicy(profile);
++    }
++
++    private static boolean isPlaylistAvailable() {
++        return ChromeFeatureList.isEnabled(BraveFeatureList.BRAVE_PLAYLIST);
++    }
++
++    private static boolean isRewardsAvailable(Profile profile) {
++        BraveRewardsNativeWorker worker = BraveRewardsNativeWorker.getInstance();
++        return worker != null
++                && worker.isSupported()
++                && !BraveRewardsPolicy.isDisabledByPolicy(profile);
++    }
++
++    private static boolean isVpnAvailable(Context context, Profile profile) {
++        return BraveVpnUtils.isVpnFeatureSupported(context)
++                && !BraveVpnPolicy.isDisabledByPolicy(profile);
++    }
++
++    private static boolean isOpeningScreenAvailable() {
++        return BraveFreshNtpHelper.isEnabled() && !"A".equals(BraveFreshNtpHelper.getVariant());
++    }
++
++    private static boolean isOriginAvailable() {
++        return ChromeFeatureList.isEnabled(BraveFeatureList.BRAVE_ORIGIN);
++    }
++
++    public static final ChromeBaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
++            new ChromeBaseSearchIndexProvider(
++                    BraveFeaturesPreferences.class.getName(), R.xml.brave_features_preferences) {
++                @Override
++                public void updateDynamicPreferences(
++                        Context context, SettingsIndexData indexData, Profile profile) {
++                    // Rows without a page of their own cannot be opened from the results.
++                    for (String key :
++                            new String[] {
++                                PREF_REWARDS,
++                                PREF_CLOSE_WITH_LAST_TAB,
++                                PREF_WIDGET,
++                                PREF_ORIGIN,
++                                BraveAccountSectionController.PREF_BRAVE_ACCOUNT,
++                                BraveEmailAliasesSectionController.PREF_EMAIL_ALIASES,
++                            }) {
++                        indexData.removeEntry(getUniqueId(key));
++                    }
++                    if (!IncognitoReauthManager.isIncognitoReauthFeatureAvailable()
++                            || !IncognitoReauthSettingUtils.isDeviceScreenLockEnabled()) {
++                        indexData.removeEntry(getUniqueId(PREF_BROWSER_LOCK));
++                    }
++                    if (!isLeoAvailable(profile)) indexData.removeEntry(getUniqueId(PREF_LEO));
++                    if (!isPlaylistAvailable()) indexData.removeEntry(getUniqueId(PREF_PLAYLIST));
++                    if (BraveWalletPolicy.isDisabledByPolicy(profile)) {
++                        indexData.removeEntry(getUniqueId(PREF_WALLET));
++                    }
++                    if (!isVpnAvailable(context, profile)) {
++                        indexData.removeEntry(getUniqueId(PREF_VPN));
++                    }
++                    if (!isOpeningScreenAvailable()) {
++                        indexData.removeEntry(getUniqueId(PREF_OPENING_SCREEN));
++                    }
++                }
++            };
++}
+diff --git a/android/java/org/chromium/chrome/browser/settings/BraveSearchEnginesPreferences.java b/android/java/org/chromium/chrome/browser/settings/BraveSearchEnginesPreferences.java
+index 72b141feb65ad9c140a3150bf6742ee09c709101..fa62d8bc36b04c339f29a388c409456521d45145 100644
+--- a/android/java/org/chromium/chrome/browser/settings/BraveSearchEnginesPreferences.java
++++ b/android/java/org/chromium/chrome/browser/settings/BraveSearchEnginesPreferences.java
+@@ -77,7 +77,7 @@ public class BraveSearchEnginesPreferences extends BravePreferenceFragment
+ 
+     @Override
+     public String getMainMenuKey() {
+-        return "brave_search_engines";
++        return "search_engine";
+     }
+ 
+     @Override
+diff --git a/android/java/org/chromium/chrome/browser/settings/BraveStatsPreferences.java b/android/java/org/chromium/chrome/browser/settings/BraveStatsPreferences.java
+index b804bd20e90f098948a94e02665284ce03ef5bbf..76fdfe5fed626c7467e70c0a7c5c75021ff9e031 100644
+--- a/android/java/org/chromium/chrome/browser/settings/BraveStatsPreferences.java
++++ b/android/java/org/chromium/chrome/browser/settings/BraveStatsPreferences.java
+@@ -18,6 +18,7 @@ import org.chromium.base.supplier.ObservableSuppliers;
+ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
+ import org.chromium.base.task.AsyncTask;
+ import org.chromium.chrome.R;
++import org.chromium.chrome.browser.brave_stats.BraveStatsBottomSheetDialogFragment;
+ import org.chromium.chrome.browser.local_database.DatabaseHelper;
+ import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
+ import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
+@@ -32,6 +33,7 @@ public class BraveStatsPreferences extends BravePreferenceFragment
+     public static final String PREF_BRAVE_STATS = "brave_stats";
+     public static final String PREF_BRAVE_STATS_NOTIFICATION = "brave_stats_notification";
+     public static final String PREF_CLEAR_BRAVE_STATS = "clear_brave_stats";
++    private static final String PREF_VIEW_BRAVE_STATS = "view_brave_stats";
+ 
+     private ChromeSwitchPreference mBraveStatsPref;
+     private ChromeSwitchPreference mBraveStatsNotificationPref;
+@@ -52,6 +54,15 @@ public class BraveStatsPreferences extends BravePreferenceFragment
+         super.onCreate(savedInstanceState);
+         mPageTitle.set(getString(R.string.brave_stats));
+         SettingsUtils.addPreferencesFromResource(this, R.xml.brave_stats_preferences);
++        findPreference(PREF_VIEW_BRAVE_STATS)
++                .setOnPreferenceClickListener(
++                        preference -> {
++                            BraveStatsBottomSheetDialogFragment.newInstance()
++                                    .show(
++                                            getParentFragmentManager(),
++                                            BraveStatsBottomSheetDialogFragment.TAG_FRAGMENT);
++                            return true;
++                        });
+         findPreference(PREF_CLEAR_BRAVE_STATS)
+                 .setOnPreferenceClickListener(
+                         new Preference.OnPreferenceClickListener() {
+diff --git a/android/java/org/chromium/chrome/browser/settings/ShieldsMainPreferencesBase.java b/android/java/org/chromium/chrome/browser/settings/ShieldsMainPreferencesBase.java
+index b9be7ae802510fa1a1264d3759dc10513811aa8c..25f309debdd5f423cbca2dacd7b8448ccac968fd 100644
+--- a/android/java/org/chromium/chrome/browser/settings/ShieldsMainPreferencesBase.java
++++ b/android/java/org/chromium/chrome/browser/settings/ShieldsMainPreferencesBase.java
+@@ -11,14 +11,18 @@ import android.os.Bundle;
+ import androidx.preference.Preference;
+ 
+ import org.chromium.base.BraveFeatureList;
++import org.chromium.brave.browser.customize_menu.CustomizeBraveMenu;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.R;
+-import org.chromium.chrome.browser.appearance.settings.AppearanceSettingsFragment;
++import org.chromium.chrome.browser.accessibility.BraveAccessibilitySettings;
++import org.chromium.chrome.browser.download.settings.BraveDownloadSettings;
+ import org.chromium.chrome.browser.flags.ChromeFeatureList;
++import org.chromium.chrome.browser.homepage.settings.BraveHomepageSettings;
+ import org.chromium.chrome.browser.language.settings.LanguageSettings;
+ import org.chromium.chrome.browser.profiles.Profile;
+ import org.chromium.chrome.browser.settings.search.ChromeBaseSearchIndexProvider;
++import org.chromium.chrome.browser.tasks.tab_management.BraveTabUiFeatureUtilities;
+ import org.chromium.components.browser_ui.settings.SettingsUtils;
+ import org.chromium.components.browser_ui.settings.search.PreferenceParser;
+ import org.chromium.components.browser_ui.settings.search.SearchIndexProvider;
+@@ -28,7 +32,7 @@ import org.chromium.ui.base.DeviceFormFactor;
+ import java.util.List;
+ import java.util.Map;
+ 
+-/** Adds Shields and extensions to Chromium's main settings. Superclass of {@link MainSettings}. */
++/** Adds Brave's settings to Chromium's main settings. Superclass of {@link MainSettings}. */
+ @NullMarked
+ public abstract class ShieldsMainPreferencesBase extends ChromeBaseSettingsFragment {
+     private static final String PREF_EXTENSIONS = "brave_extensions";
+@@ -46,6 +50,24 @@ public abstract class ShieldsMainPreferencesBase extends ChromeBaseSettingsFragm
+ 
+         Preference extensions = findPreference(PREF_EXTENSIONS);
+         if (extensions != null) extensions.setVisible(shouldShowExtensions());
++
++        // These pages are Chromium's with more options.
++        setFragment(MainSettings.PREF_SEARCH_ENGINE, BraveSearchEnginesPreferences.class);
++        setFragment(MainSettings.PREF_APPEARANCE, AppearancePreferences.class);
++        setFragment(MainSettings.PREF_HOMEPAGE, BraveHomepageSettings.class);
++        setFragment(MainSettings.PREF_DOWNLOADS, BraveDownloadSettings.class);
++        setFragment(MainSettings.PREF_ACCESSIBILITY, BraveAccessibilitySettings.class);
++        if (BraveTabUiFeatureUtilities.isBraveAndroidTabGroupsSettingsFeatureEnabled()) {
++            setFragment(MainSettings.PREF_TABS, BraveTabsAndTabGroupsSettings.class);
++        }
++        // The page to customize the menu needs the menu's items.
++        CustomizeBraveMenu.propagateMenuItemExtras(
++                findPreference(MainSettings.PREF_APPEARANCE), getArguments());
++    }
++
++    private void setFragment(String key, Class<?> fragment) {
++        Preference preference = findPreference(key);
++        if (preference != null) preference.setFragment(fragment.getName());
+     }
+ 
+     // Tablets reach extensions from the toolbar instead.
+@@ -54,13 +76,23 @@ public abstract class ShieldsMainPreferencesBase extends ChromeBaseSettingsFragm
+                 && ChromeFeatureList.isEnabled(BraveFeatureList.BRAVE_ANDROID_EXTENSIONS);
+     }
+ 
+-    // Brave registers its own pages in place of the last two; Chromium's rows need these. A method,
++    // Brave registers its own language page, but the row here opens Chromium's. A method,
+     // because this class is initialized before its subclass MainSettings.
+     private static List<ChromeBaseSearchIndexProvider> getChromiumProviders() {
+         return List.of(
+                 MainSettings.SEARCH_INDEX_DATA_PROVIDER,
+-                AppearanceSettingsFragment.SEARCH_INDEX_DATA_PROVIDER,
+-                LanguageSettings.SEARCH_INDEX_DATA_PROVIDER);
++                LanguageSettings.SEARCH_INDEX_DATA_PROVIDER,
++                BraveFeaturesPreferences.SEARCH_INDEX_DATA_PROVIDER);
++    }
++
++    // Lets search results on Brave's version of a page lead back to its row.
++    private static void setIndexFragment(
++            SettingsIndexData indexData, String id, Class<?> fragment) {
++        SettingsIndexData.Entry entry = indexData.getEntry(id);
++        if (entry == null) return;
++        indexData.updateEntry(
++                id,
++                new SettingsIndexData.Entry.Builder(entry).setFragment(fragment.getName()).build());
+     }
+ 
+     public static final ChromeBaseSearchIndexProvider SEARCH_INDEX_DATA_PROVIDER =
+@@ -81,6 +113,18 @@ public abstract class ShieldsMainPreferencesBase extends ChromeBaseSettingsFragm
+                             MainSettings.class.getName(),
+                             new Bundle(),
+                             providerMap);
++                    setIndexFragment(
++                            indexData,
++                            getUniqueId(MainSettings.PREF_SEARCH_ENGINE),
++                            BraveSearchEnginesPreferences.class);
++                    setIndexFragment(
++                            indexData,
++                            getUniqueId(MainSettings.PREF_APPEARANCE),
++                            AppearancePreferences.class);
++                    setIndexFragment(
++                            indexData,
++                            getUniqueId(MainSettings.PREF_ACCESSIBILITY),
++                            BraveAccessibilitySettings.class);
+                 }
+ 
+                 @Override
+diff --git a/android/java/org/chromium/chrome/browser/tabbed_mode/BraveTabbedAppMenuPropertiesDelegate.java b/android/java/org/chromium/chrome/browser/tabbed_mode/BraveTabbedAppMenuPropertiesDelegate.java
+index 4b022a87613a8983ea1d3512532312877e307166..a3c5ae52ea09c22da9f9c18fab51119dab2a8adb 100644
+--- a/android/java/org/chromium/chrome/browser/tabbed_mode/BraveTabbedAppMenuPropertiesDelegate.java
++++ b/android/java/org/chromium/chrome/browser/tabbed_mode/BraveTabbedAppMenuPropertiesDelegate.java
+@@ -153,68 +153,6 @@ public class BraveTabbedAppMenuPropertiesDelegate extends TabbedAppMenuPropertie
+         mBraveContext = context;
+     }
+ 
+-    /**
+-     * Checks if a menu item is present in the menu list.
+-     *
+-     * @param modelList The menu model list to search
+-     * @param menuItemId The menu item ID to look for
+-     * @return true if the item is present, false otherwise
+-     */
+-    private boolean isMenuItemPresent(MVCListAdapter.ModelList modelList, int menuItemId) {
+-        for (int i = 0; i < modelList.size(); i++) {
+-            MVCListAdapter.ListItem item = modelList.get(i);
+-            if (item.model.get(AppMenuItemProperties.MENU_ITEM_ID) == menuItemId) {
+-                return true;
+-            }
+-        }
+-        return false;
+-    }
+-
+-    /**
+-     * Removes a menu item by ID from the menu list.
+-     *
+-     * @param modelList The menu model list to modify
+-     * @param menuItemId The menu item ID to remove
+-     */
+-    private void removeMenuItemById(MVCListAdapter.ModelList modelList, int menuItemId) {
+-        for (int i = 0; i < modelList.size(); i++) {
+-            MVCListAdapter.ListItem item = modelList.get(i);
+-            if (item.model.get(AppMenuItemProperties.MENU_ITEM_ID) == menuItemId) {
+-                modelList.removeAt(i);
+-                break;
+-            }
+-        }
+-    }
+-
+-    /**
+-     * Updates menu items based on cached policy states for all configured policy-controlled items.
+-     * Policy values are cached in BraveActivity.onResumeWithNative() and read synchronously here.
+-     *
+-     * @param modelList The menu model list to update
+-     */
+-    private void updateMenuItemsBasedOnPolicy(MVCListAdapter.ModelList modelList) {
+-        for (PolicyControlledMenuItem item :
+-                createCustomizeMenuItems().getPolicyControlledMenuItems()) {
+-            boolean isDisabled = item.mIsDisabledByPolicyChecker.get();
+-            if (isDisabled) {
+-                // Policy disables the feature - remove item if present
+-                removeMenuItemById(modelList, item.mMenuItemId);
+-            } else {
+-                // Policy allows the feature - add item if not present and supported
+-                if (!isMenuItemPresent(modelList, item.mMenuItemId)) {
+-                    if (item.mIsSupportedChecker.get()) {
+-                        MVCListAdapter.ListItem menuItem =
+-                                buildPolicyControlledItem(item.mMenuItemId);
+-                        if (menuItem != null) {
+-                            BraveCustomizeMenuItems.insertMenuItemBefore(
+-                                    modelList, menuItem, item.mInsertBeforeItemIds);
+-                        }
+-                    }
+-                }
+-            }
+-        }
+-    }
+-
+     /** Builds the app menu item of a {@link PolicyControlledMenuItem}. */
+     private MVCListAdapter.@Nullable ListItem buildPolicyControlledItem(int menuItemId) {
+         if (menuItemId == R.id.brave_wallet_id) {
+@@ -441,6 +379,43 @@ public class BraveTabbedAppMenuPropertiesDelegate extends TabbedAppMenuPropertie
+             // Pinned extensions are left out: with a few of them, Share and the other page actions
+             // end up below the visible part of the menu. The Extensions item lists them all.
+         }
++        addBraveFeatureItems(modelList);
++        CustomizeBraveMenu.applyCustomization(mContext.getResources(), modelList);
++    }
++
++    // Brave's features follow Chromium's own items, so that those stay where Chrome has them.
++    private void addBraveFeatureItems(MVCListAdapter.ModelList modelList) {
++        modelList.add(
++                new MVCListAdapter.ListItem(
++                        AppMenuItemType.DIVIDER,
++                        AppMenuItemUtils.buildModelForDivider(R.id.divider_line_id)));
++        Tab tab = mActivityTabProvider.get();
++        if (BraveToolbarLayoutImpl.canEnterYouTubePip(mContext, tab)) {
++            modelList.add(buildYouTubePipItem());
++        }
++        if (ChromeFeatureList.isEnabled(BraveFeatureList.BRAVE_SHRED)
++                && tab != null
++                && !tab.isIncognito()
++                && BraveToolbarLayoutImpl.canShowShields(tab)) {
++            modelList.add(buildBraveShredItem());
++        }
++        for (PolicyControlledMenuItem item :
++                createCustomizeMenuItems().getPolicyControlledMenuItems()) {
++            if (item.mIsDisabledByPolicyChecker.get() || !item.mIsSupportedChecker.get()) continue;
++            MVCListAdapter.ListItem menuItem = buildPolicyControlledItem(item.mMenuItemId);
++            if (menuItem != null) modelList.add(menuItem);
++        }
++        if (ChromeFeatureList.isEnabled(BraveFeatureList.BRAVE_PLAYLIST)
++                && ChromeSharedPreferences.getInstance()
++                        .readBoolean(BravePreferenceKeys.PREF_ENABLE_PLAYLIST, true)) {
++            modelList.add(buildBravePlaylistItem());
++            if (!ChromeSharedPreferences.getInstance()
++                            .readBoolean(BravePreferenceKeys.PREF_ADD_TO_PLAYLIST_BUTTON, true)
++                    && BraveToolbarLayoutImpl.mShouldShowPlaylistMenu) {
++                modelList.add(buildBraveAddToPlaylistItem());
++            }
++        }
++        modelList.add(buildExitItem());
+     }
+ 
+     private void maybeRemoveMenuItems(MVCListAdapter.ModelList modelList, int... itemIds) {
+@@ -597,6 +572,18 @@ public class BraveTabbedAppMenuPropertiesDelegate extends TabbedAppMenuPropertie
+                         isMenuIconAtStart()));
+     }
+ 
++    private MVCListAdapter.ListItem buildYouTubePipItem() {
++        return new MVCListAdapter.ListItem(
++                AppMenuHandler.AppMenuItemType.STANDARD,
++                AppMenuItemUtils.buildModelForStandardMenuItem(
++                        mContext,
++                        mAppMenuItemTheme,
++                        R.id.brave_youtube_pip_menu_id,
++                        R.string.brave_youtube_pip_menu_title,
++                        shouldShowIconBeforeItem() ? R.drawable.ic_picture_in_picture : 0,
++                        isMenuIconAtStart()));
++    }
++
+     private MVCListAdapter.ListItem buildBraveShieldsItem() {
+         PropertyModel model =
+                 AppMenuItemUtils.populateBaseModelForTextItem(
+diff --git a/android/java/org/chromium/chrome/browser/toolbar/top/BraveToolbarLayoutImpl.java b/android/java/org/chromium/chrome/browser/toolbar/top/BraveToolbarLayoutImpl.java
+index f13e2904a30f79a30cdbe3a98b78f7ba74b6d160..25f306f7c71ebf1240658838408867a8dc05a279 100644
+--- a/android/java/org/chromium/chrome/browser/toolbar/top/BraveToolbarLayoutImpl.java
++++ b/android/java/org/chromium/chrome/browser/toolbar/top/BraveToolbarLayoutImpl.java
+@@ -628,7 +628,7 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
+             return;
+         }
+ 
+-        // Chrome has no such button. The layout is hidden by default.
++        // The app menu has a row for it instead. The layout is hidden by default.
+         if (true) return;
+ 
+         // Return early if picture in picture is not supported
+@@ -1120,17 +1120,23 @@ public abstract class BraveToolbarLayoutImpl extends ToolbarLayout
+         } else if (mBraveWalletButton == v && mBraveWalletButton != null) {
+             maybeShowWalletPanel();
+         } else if (mYouTubePipButton == v && mYouTubePipButton != null) {
+-            Tab currentTab = getToolbarDataProvider().getTab();
+-            if (currentTab != null
+-                    && BraveYouTubeScriptInjectorNativeHelper.isPictureInPictureAvailable(
+-                            currentTab.getWebContents())) {
+-                if (!BraveYouTubeScriptInjectorNativeHelper.isPictureInPictureEnabled(
+-                        getContext())) {
+-                    hideYouTubePipIcon();
+-                    return;
+-                }
+-                BraveYouTubeScriptInjectorNativeHelper.setFullscreen(currentTab.getWebContents());
+-            }
++            enterYouTubePip();
++        }
++    }
++
++    /** Whether the page plays a YouTube video that can move into a floating window. */
++    public static boolean canEnterYouTubePip(Context context, @Nullable Tab tab) {
++        return tab != null
++                && tab.getWebContents() != null
++                && BraveYouTubeScriptInjectorNativeHelper.isPictureInPictureEnabled(context)
++                && BraveYouTubeScriptInjectorNativeHelper.isPictureInPictureAvailable(
++                        tab.getWebContents());
++    }
++
++    public void enterYouTubePip() {
++        Tab currentTab = getToolbarDataProvider().getTab();
++        if (canEnterYouTubePip(getContext(), currentTab)) {
++            BraveYouTubeScriptInjectorNativeHelper.setFullscreen(currentTab.getWebContents());
+         }
+     }
+ 
+diff --git a/browser/customize_menu/android/java/src/org/chromium/brave/browser/customize_menu/CustomizeBraveMenu.java b/browser/customize_menu/android/java/src/org/chromium/brave/browser/customize_menu/CustomizeBraveMenu.java
+index e81e24765c5e57625a33be386a43fc2148d7a7bd..5f835d78824d805f4c2eecb7c8d6d22c80c530e1 100644
+--- a/browser/customize_menu/android/java/src/org/chromium/brave/browser/customize_menu/CustomizeBraveMenu.java
++++ b/browser/customize_menu/android/java/src/org/chromium/brave/browser/customize_menu/CustomizeBraveMenu.java
+@@ -334,7 +334,17 @@ public class CustomizeBraveMenu {
+             return true;
+         }
+         return ChromeSharedPreferences.getInstance()
+-                .readBoolean(getFormattedSharedPreferenceMenuItemName(resourceName), true);
++                .readBoolean(
++                        getFormattedSharedPreferenceMenuItemName(resourceName),
++                        !isInvisibleByDefault(itemId));
++    }
++
++    // Chrome's first run does not call initDefaultInvisibleItems().
++    private static boolean isInvisibleByDefault(final int itemId) {
++        for (final int id : MENU_IDS_INVISIBLE_BY_DEFAULT) {
++            if (id == itemId) return true;
++        }
++        return false;
+     }
+ 
+     /**
+diff --git a/browser/quick_search_engines/android/java/src/org/chromium/brave/browser/quick_search_engines/utils/QuickSearchEnginesUtil.java b/browser/quick_search_engines/android/java/src/org/chromium/brave/browser/quick_search_engines/utils/QuickSearchEnginesUtil.java
+index 8f53732bc1a06e16ddc5932fb74612f50ec0d0f0..f3579d3261283f977651a929b768671f185ec19f 100644
+--- a/browser/quick_search_engines/android/java/src/org/chromium/brave/browser/quick_search_engines/utils/QuickSearchEnginesUtil.java
++++ b/browser/quick_search_engines/android/java/src/org/chromium/brave/browser/quick_search_engines/utils/QuickSearchEnginesUtil.java
+@@ -101,7 +101,7 @@ public class QuickSearchEnginesUtil {
+      */
+     public static boolean getQuickSearchEnginesFeature() {
+         return ChromeSharedPreferences.getInstance()
+-                .readBoolean(BravePreferenceKeys.BRAVE_QUICK_SEARCH_ENGINES_FEATURE, true);
++                .readBoolean(BravePreferenceKeys.BRAVE_QUICK_SEARCH_ENGINES_FEATURE, false);
+     }
+ 
+     /**
+diff --git a/browser/ui/android/strings/android_brave_strings.grd b/browser/ui/android/strings/android_brave_strings.grd
+index a19ea6c334dc1d8f6ea5ef483b0096ce33728f94..4d7ed763891cda2ea40a59c9e1133f4839c81f40 100644
+--- a/browser/ui/android/strings/android_brave_strings.grd
++++ b/browser/ui/android/strings/android_brave_strings.grd
+@@ -275,6 +275,9 @@ This file contains all "about" strings.  It is set to NOT be translated, in tran
+       </message>
+     <message name="IDS_ACCESSIBILITY_TOOLBAR_BTN_BRAVE_PIP" desc="Content description for the button that triggers picture-in-picture mode for YouTube videos.">
+       Enter picture-in-picture mode
++    </message>
++    <message name="IDS_BRAVE_YOUTUBE_PIP_MENU_TITLE" desc="Item in the app menu that moves the current YouTube video into a floating window.">
++      Picture-in-picture
+     </message>
+       <message name="IDS_STATS_NOTIFICATION_PRIVACY_UPDATES_DESCRIPTION"  desc="Text for Notification on description">
+         Get weekly privacy updates on tracker &amp; ad blocking.
+@@ -372,6 +375,15 @@ This file contains all "about" strings.  It is set to NOT be translated, in tran
+       <message name="IDS_PREFS_SECTION_FEATURES" desc="Title for Brave-specific features section">
+         Features
+       </message>
++      <message name="IDS_BRAVE_FEATURES_TITLE" desc="Settings row and page with the features that Brave adds to Chromium.">
++        Brave features
++      </message>
++      <message name="IDS_BRAVE_FEATURES_SUMMARY" desc="Summary of the settings row for the features that Brave adds to Chromium.">
++        Browser lock, Leo, media, playlist, Wallet, VPN and more
++      </message>
++      <message name="IDS_VIEW_BRAVE_STATS" desc="Settings row that opens the privacy report.">
++        View privacy report
++      </message>
+       <message name="IDS_PREFS_SECTION_ADS" desc="Title for Brave Origin Ads section">
+         Ads
+       </message>
+diff --git a/components/brave_origin/features.cc b/components/brave_origin/features.cc
+index 64263845235b5b4f8b3721d7360bb986df2ac1ff..0955005a6cf9b862e15d7afbd97049f3bc65744e 100644
+--- a/components/brave_origin/features.cc
++++ b/components/brave_origin/features.cc
+@@ -5,14 +5,8 @@
+ 
+ #include "brave/components/brave_origin/features.h"
+ 
+-#include "build/build_config.h"
+-
+ namespace brave_origin::features {
+ 
+-#if BUILDFLAG(IS_ANDROID)
+-BASE_FEATURE(kBraveOrigin, base::FEATURE_DISABLED_BY_DEFAULT);
+-#else
+ BASE_FEATURE(kBraveOrigin, base::FEATURE_ENABLED_BY_DEFAULT);
+-#endif
+ 
+ }  // namespace brave_origin::features
+diff --git a/components/brave_policy/brave_profile_policy_provider.cc b/components/brave_policy/brave_profile_policy_provider.cc
+index f544e553e2ea6becb56bc222cd2e0010e2937f90..87a9d409c764b33e48050d19c748f4c013f11927 100644
+--- a/components/brave_policy/brave_profile_policy_provider.cc
++++ b/components/brave_policy/brave_profile_policy_provider.cc
+@@ -102,17 +102,11 @@ policy::PolicyBundle BraveProfilePolicyProvider::LoadPolicies() {
+   MaybeLoadAdBlockOnlyModePolicies(bundle);
+ 
+ #if BUILDFLAG(IS_ANDROID)
+-  // This build follows Chrome's interface, so the services Chrome does not have
+-  // are off. Shields and extensions are unaffected.
++  // Brave News lives on Brave's new tab page. This build has Chrome's, which
++  // shows Google's stories instead.
+   policy::PolicyMap& policies = bundle.Get(
+       policy::PolicyNamespace(policy::POLICY_DOMAIN_CHROME, std::string()));
+-  for (const char* disabled :
+-       {policy::key::kBraveRewardsDisabled, policy::key::kBraveWalletDisabled,
+-        policy::key::kBraveVPNDisabled, policy::key::kBraveNewsDisabled,
+-        policy::key::kBraveTalkDisabled}) {
+-    LoadBraveOriginPolicy(policies, disabled, true);
+-  }
+-  LoadBraveOriginPolicy(policies, policy::key::kBraveAIChatEnabled, false);
++  LoadBraveOriginPolicy(policies, policy::key::kBraveNewsDisabled, true);
+ #endif
+ 
+   return bundle;

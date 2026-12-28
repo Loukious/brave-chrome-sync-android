@@ -95,13 +95,29 @@ What stays from Brave:
   security" page and contains its settings;
 - **Extensions** in the menu and in settings. **Settings → Extensions** also offers the
   Manifest V2 extensions that Brave hosts: uBlock Origin, AdGuard, NoScript and uMatrix;
+- **Settings → Brave features**: Browser lock, Leo, media and YouTube options, Playlist,
+  Wallet, Rewards, VPN, the privacy report, the opening screen, the search widget and
+  Brave Origin;
+- more options on Chromium's own pages: separate search engine for private tabs, custom and
+  quick search engines (**Search engine**), tab options (**Tabs**), parallel downloads
+  (**Downloads**), night mode for websites and menu customization (**Appearance**), pull to
+  refresh (**Accessibility**), and turning the homepage off (**Homepage**);
+- menu rows for these features, below Chromium's own. YouTube videos add one for
+  picture-in-picture. **Appearance → Customize menu** hides the ones you do not want;
+- the QR code scanner in the address bar;
 - the app icon and name, and the word "Brave" in Chromium's texts.
 
-Wallet, Rewards, VPN, News, Talk and Leo have no Chrome counterpart. A built-in
-policy turns them off, so settings and `brave://policy` may describe the browser as
-managed. Brave's product analytics (P3A) is off by default, because the welcome
-screen that announced it is gone. Private tabs use the same search engine as regular
-ones, as in Chrome.
+Left out because Chromium's interface replaces them: Brave's new tab page with its
+background images and Brave News, the bottom toolbar, and Brave's colours. A built-in
+policy turns News off, so settings and `brave://policy` may describe the browser as
+managed. Reminders to rate, buy or set up something are gone too.
+
+Leo Premium, VPN and Origin cannot be bought in this app, because Google Play sells them only
+to Brave's own. Linking an existing purchase has not been tested. Neither has Rewards.
+
+Brave's product analytics (P3A) is off by default, because the welcome screen that
+announced it is gone. Private tabs use the same search engine as regular ones until you
+choose another. The quick search engines are off until you turn them on.
 
 ## Build an APK
 
