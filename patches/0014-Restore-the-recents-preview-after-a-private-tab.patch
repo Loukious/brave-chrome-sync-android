@@ -1,0 +1,106 @@
+diff --git a/patches/chrome-browser-android-screenshot_protection-java-src-org-chromium-chrome-browser-screenshot_protection-ScreenshotProtectionController.java.patch b/patches/chrome-browser-android-screenshot_protection-java-src-org-chromium-chrome-browser-screenshot_protection-ScreenshotProtectionController.java.patch
+index 522fa769c8f584145b12d49deb84cd438f2b212c..645ddac717e64c57eed62609e2a1d58455c72202 100644
+--- a/patches/chrome-browser-android-screenshot_protection-java-src-org-chromium-chrome-browser-screenshot_protection-ScreenshotProtectionController.java.patch
++++ b/patches/chrome-browser-android-screenshot_protection-java-src-org-chromium-chrome-browser-screenshot_protection-ScreenshotProtectionController.java.patch
+@@ -1,5 +1,5 @@
+ diff --git a/chrome/browser/android/screenshot_protection/java/src/org/chromium/chrome/browser/screenshot_protection/ScreenshotProtectionController.java b/chrome/browser/android/screenshot_protection/java/src/org/chromium/chrome/browser/screenshot_protection/ScreenshotProtectionController.java
+-index c466ebd8b03f93063c8a1282d535c4d71dc42e8e..102cd8ebbfb428e2232d899eb318940cf7d7f48e 100644
++index c466ebd8b03f93063c8a1282d535c4d71dc42e8e..54662b38581680b7c85cad79eeb767dee886a908 100644
+ --- a/chrome/browser/android/screenshot_protection/java/src/org/chromium/chrome/browser/screenshot_protection/ScreenshotProtectionController.java
+ +++ b/chrome/browser/android/screenshot_protection/java/src/org/chromium/chrome/browser/screenshot_protection/ScreenshotProtectionController.java
+ @@ -4,6 +4,7 @@
+@@ -10,7 +10,15 @@ index c466ebd8b03f93063c8a1282d535c4d71dc42e8e..102cd8ebbfb428e2232d899eb318940c
+  import static org.chromium.build.NullUtil.assertNonNull;
+  
+  import android.app.Activity;
+-@@ -138,6 +139,8 @@ public class ScreenshotProtectionController
++@@ -101,6 +102,7 @@ public class ScreenshotProtectionController
++     private @Nullable Callback<TabModel> mCurrentTabModelObserver;
++     private boolean mHasEnterpriseScreenshotRules;
++     private boolean mActiveTabBlocked;
+++    private boolean mRecentsHidden;
++     private int mActiveScreenshotCallbackTabId = Tab.INVALID_TAB_ID;
++
++     /**
++@@ -138,6 +140,8 @@ public class ScreenshotProtectionController
+  
+          initialize();
+          mTabModelSelector.addObserver(this);
+@@ -19,7 +27,7 @@ index c466ebd8b03f93063c8a1282d535c4d71dc42e8e..102cd8ebbfb428e2232d899eb318940c
+      }
+  
+      /**
+-@@ -153,6 +156,7 @@ public class ScreenshotProtectionController
++@@ -153,6 +157,7 @@ public class ScreenshotProtectionController
+          if (shouldBlockIncognito(tab.isIncognito())) {
+              return true;
+          }
+@@ -27,7 +35,7 @@ index c466ebd8b03f93063c8a1282d535c4d71dc42e8e..102cd8ebbfb428e2232d899eb318940c
+          return !DataProtectionBridge.isScreenshotAllowed(tab);
+      }
+  
+-@@ -166,7 +170,7 @@ public class ScreenshotProtectionController
++@@ -166,7 +171,7 @@ public class ScreenshotProtectionController
+      }
+  
+      private static boolean shouldBlockIncognito(boolean isIncognito) {
+@@ -36,7 +44,7 @@ index c466ebd8b03f93063c8a1282d535c4d71dc42e8e..102cd8ebbfb428e2232d899eb318940c
+      }
+  
+      private boolean shouldBlockByLayout() {
+-@@ -281,7 +285,8 @@ public class ScreenshotProtectionController
++@@ -281,13 +286,18 @@ public class ScreenshotProtectionController
+                  (attributes.flags & WindowManager.LayoutParams.FLAG_SECURE)
+                          == WindowManager.LayoutParams.FLAG_SECURE;
+  
+@@ -44,5 +52,18 @@ index c466ebd8b03f93063c8a1282d535c4d71dc42e8e..102cd8ebbfb428e2232d899eb318940c
+ +        boolean expectedSecureState =
+ +                isScreenshotBlocked() || BraveBrowserLockManager.shouldForceSecureWindow();
+  
+-         if (currentSecureState == expectedSecureState) return;
+- 
++-        if (currentSecureState == expectedSecureState) return;
++-
++-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+++        // Some Android versions let the user ignore FLAG_SECURE and remove it from the window at
+++        // once, so the flag cannot tell whether the recents preview is still hidden.
+++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+++                && mRecentsHidden != expectedSecureState) {
+++            mRecentsHidden = expectedSecureState;
++             mActivity.setRecentsScreenshotEnabled(!expectedSecureState);
++         }
+++        if (currentSecureState == expectedSecureState) return;
+++
++         if (expectedSecureState) {
++             mWindow.addFlags(WindowManager.LayoutParams.FLAG_SECURE);
++         } else {
+diff --git a/rewrite/chrome/browser/android/screenshot_protection/java/src/org/chromium/chrome/browser/screenshot_protection/ScreenshotProtectionController.java.yaml b/rewrite/chrome/browser/android/screenshot_protection/java/src/org/chromium/chrome/browser/screenshot_protection/ScreenshotProtectionController.java.yaml
+index 20f77e148a922b325c960db93d0324f04957e543..639265966cd57d02ac15ae8b52d6e3d590e8d195 100644
+--- a/rewrite/chrome/browser/android/screenshot_protection/java/src/org/chromium/chrome/browser/screenshot_protection/ScreenshotProtectionController.java.yaml
++++ b/rewrite/chrome/browser/android/screenshot_protection/java/src/org/chromium/chrome/browser/screenshot_protection/ScreenshotProtectionController.java.yaml
+@@ -70,3 +70,25 @@ substitutions:
+         (boolean shouldBlockIncognito\(boolean isIncognito\) \{\s+return isIncognito && )!ChromeFeatureList\.sIncognitoScreenshot\.isEnabled\(\);
+       replace: |-
+         \1BraveBrowserLockManager.shouldSecureForIncognitoVisibility(true);
++  - description: |-
++      Show the recents preview again after leaving a private tab, even when
++      Android ignores FLAG_SECURE.
++
++      Some Android versions have a user setting that removes FLAG_SECURE from
++      the window as soon as it is set. The method then finds no flag to undo
++      and leaves the preview blank for good, so remember its state separately.
++    regex:
++      re_pattern: |-
++        ( +)(if \(currentSecureState == expectedSecureState\) return;\n)\n +if \(Build\.VERSION\.SDK_INT >= Build\.VERSION_CODES\.TIRAMISU\) \{\n( +mActivity\.setRecentsScreenshotEnabled\(!expectedSecureState\);\n +\}\n)
++      replace: |
++        \1// Some Android versions let the user ignore FLAG_SECURE and remove it from the window at
++        \1// once, so the flag cannot tell whether the recents preview is still hidden.
++        \1if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
++        \1        && mRecentsHidden != expectedSecureState) {
++        \1    mRecentsHidden = expectedSecureState;
++        \3\1\2
++  - description: Remember whether the recents preview is hidden.
++    add_after_line:
++      line: 'private boolean mActiveTabBlocked;'
++      code: |2-
++            private boolean mRecentsHidden;

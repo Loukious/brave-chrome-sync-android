@@ -4,7 +4,7 @@
   "chromium": "160.0.8195.60",
   "package": "io.github.loukious.bravesync",
   "label": "Brave Chrome Sync",
-  "patch_revision": 3,
+  "patch_revision": 4,
   "signer_sha256": "73f4cb9c01c7c62fbd4a64b677861398ae46eae63839e28324d802791ce08c11",
   "build_stages": 12,
   "sync": "google",
