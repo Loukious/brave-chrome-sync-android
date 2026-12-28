@@ -10,8 +10,8 @@ an unofficial build, not a Brave or Google product. The Windows counterpart is
 **Status:** installed and used on one ARM64 phone with Android 17. Google sign-in,
 sync with the Windows build (extensions and sent tabs) and "Verify it's you" for
 encrypted data worked there.
-Discover stories and uBlock Origin also work. The updater has not installed a published
-release on a device yet.
+Discover stories and uBlock Origin also work, and the updater has installed a published
+release.
 Automatic builds check the signature, package and files, but do not start the browser.
 
 ## Install and update

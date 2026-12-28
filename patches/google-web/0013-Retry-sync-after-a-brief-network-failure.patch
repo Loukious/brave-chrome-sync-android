@@ -1,0 +1,24 @@
+diff --git a/patches/components-signin-public-android-java-src-org-chromium-components-signin-ConnectionRetry.java.patch b/patches/components-signin-public-android-java-src-org-chromium-components-signin-ConnectionRetry.java.patch
+new file mode 100644
+index 0000000000000000000000000000000000000000..b0355bb61a3497deb4a0a7adbd5faeb1be311334
+--- /dev/null
++++ b/patches/components-signin-public-android-java-src-org-chromium-components-signin-ConnectionRetry.java.patch
+@@ -0,0 +1,18 @@
++diff --git a/components/signin/public/android/java/src/org/chromium/components/signin/ConnectionRetry.java b/components/signin/public/android/java/src/org/chromium/components/signin/ConnectionRetry.java
++index 9ebd8130243af7d76785238f5fffc270d871cabc..32ba62aed2af266689c00c71ad5a46f64fbaba78 100644
++--- a/components/signin/public/android/java/src/org/chromium/components/signin/ConnectionRetry.java
+++++ b/components/signin/public/android/java/src/org/chromium/components/signin/ConnectionRetry.java
++@@ -89,9 +89,11 @@ public class ConnectionRetry implements NetworkChangeNotifier.ConnectionTypeObse
++
++                 if (!mAuthError.isTransientError()
++                         || mNumTries.incrementAndGet() >= MAX_TRIES
++-                        || !NetworkChangeNotifier.isInitialized()) {
+++                        || !NetworkChangeNotifier.isInitialized()
+++                        || NetworkChangeNotifier.isOnline()) {
++                     // Permanent error, ran out of tries, or we can't listen for network
++-                    // change events; give up.
+++                    // change events; give up. While online, no such event may ever come, so
+++                    // let the caller retry on its own schedule.
++                     mAuthTask.onFailure(mAuthError);
++                 } else {
++                     // Transient error with tries left; register for another attempt.

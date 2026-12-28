@@ -18,6 +18,7 @@ import zipfile
 SIGNIN = "components/signin/public/android/java/src/org/chromium/components/signin"
 JAVA_LIST = "components/signin/public/android/java_sources.gni"
 RESPONSE = "android/java/org/chromium/chrome/browser/google_signin/GoogleSigninResponse.java"
+RETRY = SIGNIN + "/ConnectionRetry.java"
 CAPABILITIES = "components/signin/public/android/java_templates/AccountCapabilitiesConstants.template"
 SOURCES = {
     SIGNIN: ["AccountManagerDelegate", "AccountManagerDelegateException", "AccessTokenData",
@@ -74,7 +75,7 @@ def download(src, core):
     """Fetch only the files compiled below, for machines without a Chromium checkout."""
     version = json.loads((core / "package.json").read_text())["config"]["projects"]["chrome"]["tag"]
     src = src / version
-    for name in [*java_sources(), CAPABILITIES, "build/android/gyp/compile_java.py",
+    for name in [*java_sources(), CAPABILITIES, RETRY, "build/android/gyp/compile_java.py",
                  "components/signin/internal/identity_manager/account_capabilities_list.h"]:
         path = src / name
         if not path.exists():
@@ -93,6 +94,63 @@ def library(path, url, sha256):
     if hashlib.sha256(path.read_bytes()).hexdigest() != sha256:
         raise ValueError(f"Unexpected library contents: {path}")
     return path
+
+
+def check_retry(src, core):
+    """A failed token request must come back while online, or sync waits for it forever."""
+    patch = core / "patches" / (RETRY.replace("/", "-") + ".patch")
+    if not patch.exists():
+        return
+    base, gaia = "org.chromium.base.", "org.chromium.google_apis.gaia."
+    signin = "org.chromium.components.signin."
+    stubs = {
+        "androidx.annotation.MainThread": "@interface MainThread {}",
+        "org.chromium.build.annotations.NullMarked": "@interface NullMarked {}",
+        "org.chromium.build.annotations.Nullable":
+            "@java.lang.annotation.Target(java.lang.annotation.ElementType.TYPE_USE) @interface Nullable {}",
+        base + "Log": "class Log { public static void w(String tag, String text, Object... args) {} }",
+        base + "ThreadUtils": "class ThreadUtils { public static void assertOnUiThread() {} }",
+        base + "task.AsyncTask":
+            "abstract class AsyncTask<T> { public static final Object THREAD_POOL_EXECUTOR = null;"
+            " public abstract T doInBackground(); public abstract void onPostExecute(T result);"
+            " public void executeOnExecutor(Object executor) { onPostExecute(doInBackground()); } }",
+        gaia + "GoogleServiceAuthErrorState":
+            "class GoogleServiceAuthErrorState { public static final int NONE = 0, CONNECTION_FAILED = 3; }",
+        gaia + "GoogleServiceAuthError":
+            "class GoogleServiceAuthError { final int state;"
+            " public GoogleServiceAuthError(int state) { this.state = state; }"
+            " public int getState() { return state; }"
+            " public boolean isTransientError() { return state == 3; } }",
+        signin + "AccessTokenData": "class AccessTokenData {}",
+        signin + "AuthException":
+            "class AuthException extends Exception { public String stringifyCausalChain() { return null; }"
+            f" public {gaia}GoogleServiceAuthError getAuthError()"
+            f" {{ return new {gaia}GoogleServiceAuthError(3); }} }}",
+        "org.chromium.net.NetworkChangeNotifier":
+            "class NetworkChangeNotifier { public interface ConnectionTypeObserver {"
+            " void onConnectionTypeChanged(int type); }"
+            " public static boolean online; public static ConnectionTypeObserver observer;"
+            " public static boolean isInitialized() { return true; }"
+            " public static boolean isOnline() { return online; }"
+            " public static void addConnectionTypeObserver(ConnectionTypeObserver o) { observer = o; }"
+            " public static void removeConnectionTypeObserver(ConnectionTypeObserver o) { observer = null; } }",
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        folder = Path(tmp)
+        source = folder / RETRY
+        source.parent.mkdir(parents=True)
+        source.write_bytes((src / RETRY).read_bytes())
+        if "|| NetworkChangeNotifier.isOnline()" not in source.read_text():
+            subprocess.run(["git", "apply", patch.resolve()], cwd=folder, check=True)
+        files = [source, Path(__file__).parent / "accounts/ConnectionRetryTest.java"]
+        for name, body in stubs.items():
+            package, cls = name.rsplit(".", 1)
+            path = folder / (cls + ".java")
+            path.write_text(f"package {package}; public {body}\n")
+            files.append(path)
+        subprocess.run(["javac", "-proc:none", "-d", folder, *files], check=True)
+        subprocess.run(["java", "-ea", "-cp", folder, signin + "ConnectionRetryTest"], check=True)
+    print("ConnectionRetry: failures while online and offline OK")
 
 
 def compile_delegate(src, core, android, auth, json_jar):
@@ -232,7 +290,9 @@ if __name__ == "__main__":
         parser.error("--download needs --core")
     core = args.core or args.src / "brave"
     libs = args.libs or args.src
-    compile_delegate(download(args.src, core) if args.download else args.src, core,
+    src = download(args.src, core) if args.download else args.src
+    check_retry(src, core)
+    compile_delegate(src, core,
                      args.android or Path(os.environ["ANDROID_HOME"]) / "platforms/android-35/android.jar",
                      library(libs / "auth-base.aar", AUTH_URL, AUTH_SHA256),
                      library(libs / "android-json.jar", JSON_URL, JSON_SHA256))
