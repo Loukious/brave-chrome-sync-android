@@ -113,7 +113,10 @@ policy turns News off, so settings and `brave://policy` may describe the browser
 managed. Reminders to rate, buy or set up something are gone too.
 
 Leo Premium, VPN and Origin cannot be bought in this app, because Google Play sells them only
-to Brave's own. Linking an existing purchase has not been tested. Neither has Rewards.
+to Brave's own. Linking an existing purchase has not been tested.
+
+Brave's sponsored ads and ad notifications stay off until you turn them on, even after
+joining Rewards. Elsewhere Brave turns both on by default.
 
 Brave's product analytics (P3A) is off by default, because the welcome screen that
 announced it is gone. Private tabs use the same search engine as regular ones until you

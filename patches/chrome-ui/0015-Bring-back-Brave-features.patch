@@ -1,8 +1,8 @@
 diff --git a/android/BUILD.gn b/android/BUILD.gn
-index f2fded47588d074ebfc561246f9fad8175de5d2b..82e420833807f38790a9fa46e295b0f6bd3fe3c7 100644
+index 1d1c74998d64bcec9be6bf01992d76f236da0348..64fff867ec2dba73afa895d90607bedd26ab4492 100644
 --- a/android/BUILD.gn
 +++ b/android/BUILD.gn
-@@ -682,6 +682,7 @@ android_resources("java_resources") {
+@@ -709,6 +709,7 @@ android_resources("java_resources") {
      "java/brave-res/xml/brave_download_preferences.xml",
      "java/brave-res/xml/brave_ethereum_preferences.xml",
      "java/brave-res/xml/brave_extensions_preferences.xml",
@@ -11,10 +11,10 @@ index f2fded47588d074ebfc561246f9fad8175de5d2b..82e420833807f38790a9fa46e295b0f6
      "java/brave-res/xml/brave_leo_preferences.xml",
      "java/brave-res/xml/brave_leo_radio_button_group_default_model_preference.xml",
 diff --git a/android/brave_java_sources.gni b/android/brave_java_sources.gni
-index 3d5352f0291b21b2314038d5b96b9eac219fddb8..bed196d047682c796e3391e9beaa84548c3f80bf 100644
+index 2f717faca428a7218b183e43fb473ec127ceb3de..efbda48be0434cddce45adbd96a9939ef797cb41 100644
 --- a/android/brave_java_sources.gni
 +++ b/android/brave_java_sources.gni
-@@ -346,6 +346,7 @@ brave_java_sources = [
+@@ -350,6 +350,7 @@ brave_java_sources = [
    "../../brave/android/java/org/chromium/chrome/browser/settings/BraveExtensionMenu.java",
    "../../brave/android/java/org/chromium/chrome/browser/settings/BraveExtensionPreference.java",
    "../../brave/android/java/org/chromium/chrome/browser/settings/BraveExtensionsPreferences.java",
@@ -230,6 +230,19 @@ index 674bb67ffc2dabe067dccf70fe95be874f29c5a5..2894676a968e361865afac189ca52710
      }
  
      void qrButtonClicked(View view) {
+diff --git a/android/java/org/chromium/chrome/browser/onboarding/OnboardingPrefManager.java b/android/java/org/chromium/chrome/browser/onboarding/OnboardingPrefManager.java
+index 846cb3dea51e7bd277c2882c278e3ec9dd4806e1..f5db9ea948f614d8cdbc9b3acbba6df79b7e932d 100644
+--- a/android/java/org/chromium/chrome/browser/onboarding/OnboardingPrefManager.java
++++ b/android/java/org/chromium/chrome/browser/onboarding/OnboardingPrefManager.java
+@@ -127,7 +127,7 @@ public class OnboardingPrefManager {
+     }
+ 
+     public boolean isBraveStatsNotificationEnabled() {
+-        return mSharedPreferences.getBoolean(PREF_BRAVE_STATS_NOTIFICATION, true);
++        return mSharedPreferences.getBoolean(PREF_BRAVE_STATS_NOTIFICATION, false);
+     }
+ 
+     public void setBraveStatsNotificationEnabled(boolean enabled) {
 diff --git a/android/java/org/chromium/chrome/browser/search_engines/settings/BraveSearchEngineAdapter.java b/android/java/org/chromium/chrome/browser/search_engines/settings/BraveSearchEngineAdapter.java
 index 30b86302e571267eb22e53f92bb68cba2bf45f15..b9469f6cfb7b8f8a70e28048ff2284f38fb6a601 100644
 --- a/android/java/org/chromium/chrome/browser/search_engines/settings/BraveSearchEngineAdapter.java
@@ -707,18 +720,20 @@ index 72b141feb65ad9c140a3150bf6742ee09c709101..fa62d8bc36b04c339f29a388c4094565
  
      @Override
 diff --git a/android/java/org/chromium/chrome/browser/settings/BraveStatsPreferences.java b/android/java/org/chromium/chrome/browser/settings/BraveStatsPreferences.java
-index b804bd20e90f098948a94e02665284ce03ef5bbf..76fdfe5fed626c7467e70c0a7c5c75021ff9e031 100644
+index b804bd20e90f098948a94e02665284ce03ef5bbf..e3229348c6d09c760d332f80408938e1d3ea3d59 100644
 --- a/android/java/org/chromium/chrome/browser/settings/BraveStatsPreferences.java
 +++ b/android/java/org/chromium/chrome/browser/settings/BraveStatsPreferences.java
-@@ -18,6 +18,7 @@ import org.chromium.base.supplier.ObservableSuppliers;
+@@ -18,7 +18,9 @@ import org.chromium.base.supplier.ObservableSuppliers;
  import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
  import org.chromium.base.task.AsyncTask;
  import org.chromium.chrome.R;
 +import org.chromium.chrome.browser.brave_stats.BraveStatsBottomSheetDialogFragment;
  import org.chromium.chrome.browser.local_database.DatabaseHelper;
++import org.chromium.chrome.browser.notifications.retention.RetentionNotificationUtil;
  import org.chromium.chrome.browser.onboarding.OnboardingPrefManager;
  import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
-@@ -32,6 +33,7 @@ public class BraveStatsPreferences extends BravePreferenceFragment
+ import org.chromium.components.browser_ui.settings.SettingsUtils;
+@@ -32,6 +34,7 @@ public class BraveStatsPreferences extends BravePreferenceFragment
      public static final String PREF_BRAVE_STATS = "brave_stats";
      public static final String PREF_BRAVE_STATS_NOTIFICATION = "brave_stats_notification";
      public static final String PREF_CLEAR_BRAVE_STATS = "clear_brave_stats";
@@ -726,7 +741,7 @@ index b804bd20e90f098948a94e02665284ce03ef5bbf..76fdfe5fed626c7467e70c0a7c5c7502
  
      private ChromeSwitchPreference mBraveStatsPref;
      private ChromeSwitchPreference mBraveStatsNotificationPref;
-@@ -52,6 +54,15 @@ public class BraveStatsPreferences extends BravePreferenceFragment
+@@ -52,6 +55,15 @@ public class BraveStatsPreferences extends BravePreferenceFragment
          super.onCreate(savedInstanceState);
          mPageTitle.set(getString(R.string.brave_stats));
          SettingsUtils.addPreferencesFromResource(this, R.xml.brave_stats_preferences);
@@ -742,6 +757,19 @@ index b804bd20e90f098948a94e02665284ce03ef5bbf..76fdfe5fed626c7467e70c0a7c5c7502
          findPreference(PREF_CLEAR_BRAVE_STATS)
                  .setOnPreferenceClickListener(
                          new Preference.OnPreferenceClickListener() {
+@@ -132,6 +144,12 @@ public class BraveStatsPreferences extends BravePreferenceFragment
+         } else if (PREF_BRAVE_STATS_NOTIFICATION.equals(preferenceName)) {
+             OnboardingPrefManager.getInstance()
+                     .setBraveStatsNotificationEnabled((boolean) newValue);
++            // Brave's welcome screen used to schedule it. The receiver checks the switch.
++            if (newValue) {
++                RetentionNotificationUtil.scheduleNotificationForEverySunday(
++                        ContextUtils.getApplicationContext(),
++                        RetentionNotificationUtil.EVERY_SUNDAY);
++            }
+         } else {
+             assert false : "Unexpected preferenceName " + preferenceName;
+         }
 diff --git a/android/java/org/chromium/chrome/browser/settings/ShieldsMainPreferencesBase.java b/android/java/org/chromium/chrome/browser/settings/ShieldsMainPreferencesBase.java
 index b9be7ae802510fa1a1264d3759dc10513811aa8c..25f309debdd5f423cbca2dacd7b8448ccac968fd 100644
 --- a/android/java/org/chromium/chrome/browser/settings/ShieldsMainPreferencesBase.java
@@ -1067,7 +1095,7 @@ index 8f53732bc1a06e16ddc5932fb74612f50ec0d0f0..f3579d3261283f977651a929b768671f
  
      /**
 diff --git a/browser/ui/android/strings/android_brave_strings.grd b/browser/ui/android/strings/android_brave_strings.grd
-index a19ea6c334dc1d8f6ea5ef483b0096ce33728f94..4d7ed763891cda2ea40a59c9e1133f4839c81f40 100644
+index 0e22e69ccc7815db65caa0bce7884254e79fc5ce..533920f9b8ddf64d52ac7ec71cf9b14f70e8f254 100644
 --- a/browser/ui/android/strings/android_brave_strings.grd
 +++ b/browser/ui/android/strings/android_brave_strings.grd
 @@ -275,6 +275,9 @@ This file contains all "about" strings.  It is set to NOT be translated, in tran
@@ -1096,6 +1124,29 @@ index a19ea6c334dc1d8f6ea5ef483b0096ce33728f94..4d7ed763891cda2ea40a59c9e1133f48
        <message name="IDS_PREFS_SECTION_ADS" desc="Title for Brave Origin Ads section">
          Ads
        </message>
+diff --git a/components/brave_ads/core/internal/prefs/pref_registry.cc b/components/brave_ads/core/internal/prefs/pref_registry.cc
+index fe2e75c85b773953050f3da7bcf64a91adaaa988..8d4bd30c170adf04cbec4b99ab13298f338283e2 100644
+--- a/components/brave_ads/core/internal/prefs/pref_registry.cc
++++ b/components/brave_ads/core/internal/prefs/pref_registry.cc
+@@ -6,6 +6,7 @@
+ #include "brave/components/brave_ads/core/public/prefs/pref_registry.h"
+ 
+ #include "brave/components/brave_ads/core/public/prefs/pref_names.h"
++#include "build/build_config.h"
+ #include "components/prefs/pref_registry_simple.h"
+ 
+ namespace brave_ads {
+@@ -33,7 +34,9 @@ void RegisterProfilePrefs(PrefRegistrySimple* const registry) {
+   registry->RegisterBooleanPref(prefs::kNotificationsEnabled, false);
+   registry->RegisterInt64Pref(prefs::kMaximumNotificationAdsPerHour, -1);
+ 
+-  registry->RegisterBooleanPref(prefs::kSponsoredEnabled, true);
++  // This Android build shows no ads until the user asks for them.
++  registry->RegisterBooleanPref(prefs::kSponsoredEnabled,
++                                !BUILDFLAG(IS_ANDROID));
+ 
+   registry->RegisterBooleanPref(prefs::kShouldAllowSubdivisionTargeting, false);
+   registry->RegisterStringPref(
 diff --git a/components/brave_origin/features.cc b/components/brave_origin/features.cc
 index 64263845235b5b4f8b3721d7360bb986df2ac1ff..0955005a6cf9b862e15d7afbd97049f3bc65744e 100644
 --- a/components/brave_origin/features.cc
@@ -1140,3 +1191,25 @@ index f544e553e2ea6becb56bc222cd2e0010e2937f90..87a9d409c764b33e48050d19c748f4c0
  #endif
  
    return bundle;
+diff --git a/components/brave_rewards/content/rewards_service_impl.cc b/components/brave_rewards/content/rewards_service_impl.cc
+index 42e34becd9c638304ea0c7e05dd37eb3e60df05e..a9cdd82f0637368303867ccb67af9b9815bf14c7 100644
+--- a/components/brave_rewards/content/rewards_service_impl.cc
++++ b/components/brave_rewards/content/rewards_service_impl.cc
+@@ -51,6 +51,7 @@
+ #include "brave/components/brave_rewards/core/publisher_utils.h"
+ #include "brave/components/brave_rewards/core/rewards_util.h"
+ #include "brave/components/brave_wallet/common/buildflags/buildflags.h"
++#include "build/build_config.h"
+ #include "components/country_codes/country_codes.h"
+ #include "components/favicon/core/favicon_service.h"
+ #include "components/grit/brave_components_strings.h"
+@@ -440,7 +441,8 @@ void RewardsServiceImpl::CreateRewardsWallet(
+         self->prefs_->SetBoolean(prefs::kEnabled, true);
+         self->prefs_->SetString(prefs::kUserVersion,
+                                 prefs::kCurrentUserVersion);
+-#if BUILDFLAG(ENABLE_BRAVE_ADS)
++#if BUILDFLAG(ENABLE_BRAVE_ADS) && !BUILDFLAG(IS_ANDROID)
++        // On Android the user turns these on in the Rewards ad settings.
+         self->prefs_->SetBoolean(brave_ads::prefs::kNotificationsEnabled, true);
+ #endif  // BUILDFLAG(ENABLE_BRAVE_ADS)
+       }
